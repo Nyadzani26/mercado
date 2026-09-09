@@ -1150,15 +1150,36 @@
       messagesBox.scrollTop = messagesBox.scrollHeight;
 
       try {
+        const payload = {
+          message: text,
+          history: advisorHistory,
+          seller_id: currentSeller ? currentSeller.id : null
+        };
         const res = await fetch('/api/seller/advisor/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, history: advisorHistory })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         typingDiv.remove();
 
-        const reply = data.reply || "I analyzed your store catalog against current shopper searches.";
+        if (!res.ok || data.error) {
+          const errMsg = data.error || `Advisor error (${res.status})`;
+          const errDiv = document.createElement('div');
+          errDiv.className = 'flex flex-col gap-1 max-w-[95%]';
+          errDiv.innerHTML = `
+            <div class="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-2xl leading-relaxed text-xs">
+              ⚠️ ${escapeHtml(errMsg)}
+            </div>
+          `;
+          messagesBox.appendChild(errDiv);
+          messagesBox.scrollTop = messagesBox.scrollHeight;
+          return;
+        }
+
+        const reply = data.reply;
+        if (!reply) return;
+
         advisorHistory.push({ role: 'assistant', content: reply });
 
         const botMsgDiv = document.createElement('div');
