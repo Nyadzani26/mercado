@@ -174,8 +174,13 @@ function renderProductGrid() {
         <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
           <div>
             <div class="flex items-center justify-between text-[11px] text-neutral-500 font-medium">
-              <span>Sold by ${p.store_name}</span>
-              <span class="text-amber-500 font-semibold">${p.rating ? `★ ${p.rating}` : '★ New'}</span>
+              <span class="flex items-center gap-1 truncate max-w-[70%]">
+                <span class="truncate">${p.store_name}</span>
+                <span class="inline-flex items-center text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded-full shrink-0" title="Identity & Business Verified Merchant">
+                  ✓ Verified
+                </span>
+              </span>
+              <span class="text-amber-500 font-semibold shrink-0">${p.rating ? `★ ${p.rating}` : '★ New'}</span>
             </div>
 
             <h3 class="font-bold text-sm text-neutral-950 mt-1 line-clamp-1 group-hover:text-neutral-600 transition-colors">
@@ -204,7 +209,7 @@ async function openProductModal(productId) {
     currentModalProduct = p;
 
     modalTitle.textContent = p.title;
-    modalSellerBadge.innerHTML = `Sold by <a href="/store/${p.seller_id}" target="_blank" class="underline font-semibold hover:text-neutral-900">${p.store_name}</a> (${p.store_location || 'Verified Seller'})`;
+    modalSellerBadge.innerHTML = `Sold by <a href="/store/${p.seller_id}" target="_blank" class="underline font-semibold hover:text-neutral-900">${p.store_name}</a> <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full ml-1">✓ Verified Merchant</span> (${p.store_location || 'Pan-African Merchant'})`;
     modalImage.src = p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80';
     modalPrice.textContent = `$${p.price.toFixed(2)} USD`;
     modalDescription.textContent = p.description || 'No additional specifications provided.';
@@ -688,7 +693,10 @@ function appendAssistantMessage(data) {
               <img src="${p.image_url}" alt="${escapeHtml(p.title)}" class="w-14 h-14 rounded-lg object-cover bg-white border border-neutral-200 flex-shrink-0" />
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-[9px] font-bold text-neutral-500 truncate uppercase">${escapeHtml(p.store_name)}</span>
+                  <span class="text-[9px] font-bold text-neutral-600 truncate uppercase flex items-center gap-1">
+                    <span class="truncate">${escapeHtml(p.store_name)}</span>
+                    <span class="text-emerald-700 bg-emerald-100/90 text-[8px] font-extrabold px-1 rounded">✓</span>
+                  </span>
                   <span class="text-[9px] font-bold ${p.stock > 0 ? 'text-emerald-700 bg-emerald-50' : 'text-red-600 bg-red-50'} px-1.5 py-0.2 rounded-full">
                     ${p.stock} in stock
                   </span>

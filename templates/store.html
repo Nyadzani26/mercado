@@ -37,12 +37,15 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 id="storeTitle" class="text-2xl font-black text-neutral-950">Loading Store...</h1>
-          <span class="bg-neutral-100 text-neutral-700 text-[10px] font-bold px-2 py-0.5 rounded">Independent Vendor</span>
+          <span id="storeBadge" class="bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ✓ Verified Merchant
+          </span>
         </div>
         <p id="storeOwner" class="text-xs text-neutral-500 mt-1">Managed by —</p>
       </div>
-      <div class="text-xs text-neutral-600">
-        <span id="storeLocation">📍 Location: —</span>
+      <div class="text-xs text-neutral-600 space-y-1 text-left sm:text-right">
+        <div id="storeLocation">📍 Location: —</div>
+        <div id="storeDispatch" class="text-neutral-500 text-[11px]">⚡ Dispatch: Ships within 24-48 hours</div>
       </div>
     </div>
 
@@ -65,8 +68,20 @@
         const seller = await res.json();
 
         document.getElementById('storeTitle').textContent = seller.store_name;
-        document.getElementById('storeOwner').textContent = `Managed by ${seller.owner_name} • Member since ${seller.created_at.split(' ')[0]}`;
+        document.getElementById('storeOwner').textContent = `Managed by ${seller.owner_name} • ${seller.business_type || 'Independent Retailer'} • Member since ${seller.created_at.split(' ')[0]}`;
         document.getElementById('storeLocation').textContent = `📍 ${seller.location}`;
+        if (seller.dispatch_time) {
+          document.getElementById('storeDispatch').textContent = `⚡ Dispatch: ${seller.dispatch_time}`;
+        }
+        
+        const badge = document.getElementById('storeBadge');
+        if (seller.status === 'verified') {
+          badge.className = 'bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ✓ Verified Merchant';
+        } else {
+          badge.className = 'bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pending Review';
+        }
 
         const grid = document.getElementById('storeProductsGrid');
         if (seller.products.length === 0) {

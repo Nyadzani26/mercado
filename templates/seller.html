@@ -76,12 +76,46 @@
         <label class="block font-semibold text-neutral-700 mb-1">Password</label>
         <input type="password" id="regPassword" required placeholder="••••••••" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white" />
       </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-semibold text-neutral-700 mb-1">Business Type</label>
+          <select id="regBusinessType" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white text-neutral-800">
+            <option value="Independent Retailer">Independent Retailer</option>
+            <option value="Brand Owner / Manufacturer">Brand Owner / Manufacturer</option>
+            <option value="Boutique / Fashion House">Boutique / Fashion House</option>
+            <option value="Footwear Specialist">Footwear Specialist</option>
+            <option value="Artisan / Craftsman">Artisan / Craftsman</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-neutral-700 mb-1">Operating Location</label>
+          <input type="text" id="regLocation" required placeholder="e.g. Johannesburg, South Africa" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block font-semibold text-neutral-700 mb-1">Phone / WhatsApp</label>
+          <input type="tel" id="regPhone" required placeholder="e.g. +27 71 234 5678" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white" />
+        </div>
+        <div>
+          <label class="block font-semibold text-neutral-700 mb-1">ID / Business Reg No.</label>
+          <input type="text" id="regIdDoc" required placeholder="National ID / Tax / Reg #" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white" />
+        </div>
+      </div>
       <div>
-        <label class="block font-semibold text-neutral-700 mb-1">Operating Location</label>
-        <input type="text" id="regLocation" required placeholder="e.g. Johannesburg, South Africa" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white" />
+        <label class="block font-semibold text-neutral-700 mb-1">Estimated Dispatch Commitment</label>
+        <select id="regDispatchTime" class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white text-neutral-800">
+          <option value="Ships within 24 hours">Ships within 24 hours (Fastest)</option>
+          <option value="Ships within 24-48 hours" selected>Ships within 24-48 hours (Standard)</option>
+          <option value="Ships within 3 business days">Ships within 3 business days</option>
+        </select>
+      </div>
+      <div class="p-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-[11px] text-neutral-600 flex items-start gap-2">
+        <span class="text-neutral-900 font-bold">🔒</span>
+        <span>All merchant registrations undergo identity and business credibility verification by platform administrators before public store listing.</span>
       </div>
       <button type="submit" class="w-full bg-neutral-950 hover:bg-neutral-800 text-white font-bold py-2.5 rounded-xl transition-colors mt-2">
-        Launch Store Studio
+        Submit Merchant Application
       </button>
     </form>
 
@@ -109,7 +143,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 id="dashStoreName" class="text-xl font-extrabold text-neutral-950">Store Name</h1>
-          <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Active Seller</span>
+          <span id="dashStatusBadge" class="bg-neutral-100 text-neutral-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full">Checking...</span>
         </div>
         <p id="dashStoreMeta" class="text-xs text-neutral-500 mt-1">Owner: — • Location: —</p>
       </div>
@@ -117,6 +151,9 @@
         View Public Storefront ↗
       </a>
     </div>
+
+    <!-- Verification Alert Banner -->
+    <div id="dashVerificationBanner"></div>
 
     <!-- Quick Metrics -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -135,6 +172,31 @@
       <div class="bg-white p-4 rounded-xl border border-neutral-200">
         <span class="text-[11px] font-medium text-neutral-500">Net Sales ($ USD)</span>
         <h3 id="statRevenue" class="text-2xl font-black text-emerald-700 mt-1">$0.00</h3>
+      </div>
+    </div>
+
+    <!-- Market Demand Radar (Buyer Search Intelligence) -->
+    <div class="bg-white p-6 rounded-2xl border border-neutral-200 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-neutral-950 uppercase tracking-wide">Market Demand Radar</h2>
+            <span class="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              Live Buyer Search Signals
+            </span>
+          </div>
+          <p class="text-xs text-neutral-500 mt-0.5">
+            Real shopper inquiries matching your category with low or zero seller competition on Mercado.
+          </p>
+        </div>
+        <button id="openAdvisorBtn" class="text-xs font-semibold text-neutral-900 hover:bg-neutral-100 border border-neutral-200 bg-neutral-50 py-1.5 px-3 rounded-xl transition-colors flex items-center gap-1.5 self-start sm:self-auto">
+          <span>💬</span> Consult Studio Copilot
+        </button>
+      </div>
+
+      <!-- Opportunities Grid -->
+      <div id="demandOpportunitiesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="text-xs text-neutral-400 py-6 text-center col-span-3">Analyzing customer search signals...</div>
       </div>
     </div>
 
@@ -290,6 +352,60 @@
 
   </main>
 
+  <!-- STUDIO COPILOT (SELLER AI ADVISOR MODAL) -->
+  <div id="advisorModalBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl border border-neutral-200 shadow-2xl max-w-lg w-full h-[600px] max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="p-4 bg-neutral-950 text-white flex items-center justify-between border-b border-neutral-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center text-sm font-bold text-amber-400">
+            M
+          </div>
+          <div>
+            <h3 class="font-bold text-xs">Studio Copilot</h3>
+            <span class="text-[10px] text-neutral-400">Merchant Inventory & Demand Advisor</span>
+          </div>
+        </div>
+        <button id="closeAdvisorBtn" class="text-neutral-400 hover:text-white text-lg px-2">
+          ✕
+        </button>
+      </div>
+
+      <!-- Messages Stream -->
+      <div id="advisorMessages" class="flex-1 p-4 overflow-y-auto space-y-3 bg-neutral-50/60 text-xs">
+        <div class="bg-white border border-neutral-200 p-3 rounded-2xl rounded-tl-xs leading-relaxed shadow-xs text-neutral-800">
+          Hello! I'm your <strong>Studio Copilot</strong>. I monitor live buyer searches across Mercado to help you restock items with high demand and zero competition. What would you like to explore?
+        </div>
+      </div>
+
+      <!-- Suggestion Chips -->
+      <div id="advisorSuggestions" class="p-2 bg-white border-t border-neutral-100 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+        <button onclick="sendAdvisorPrompt('What items are shoppers searching for in Footwear?')" class="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded-full shrink-0 font-medium transition-colors">
+          High-demand items
+        </button>
+        <button onclick="sendAdvisorPrompt('Which shoe sizes have the highest unmet demand?')" class="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded-full shrink-0 font-medium transition-colors">
+          Popular sizes
+        </button>
+        <button onclick="sendAdvisorPrompt('How should I price new sneaker listings?')" class="px-2.5 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded-full shrink-0 font-medium transition-colors">
+          Pricing guidance
+        </button>
+      </div>
+
+      <!-- Input Form -->
+      <form id="advisorForm" class="p-3 bg-white border-t border-neutral-200 flex items-center gap-2">
+        <input 
+          type="text" 
+          id="advisorInput" 
+          placeholder="Ask for restock ideas, demand gaps, or pricing..." 
+          class="flex-1 p-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:border-neutral-950 text-neutral-900" 
+        />
+        <button type="submit" class="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs py-2 px-3 rounded-xl transition-colors shrink-0">
+          Send
+        </button>
+      </form>
+    </div>
+  </div>
+
   <script>
     // PALETTE PRESETS
     const PRESET_COLORS = [
@@ -316,6 +432,7 @@
       setupImageUpload();
       setupSizePresets();
       setupAuthTabs();
+      setupAdvisor();
       await checkAuth();
       setupPublishForm();
     });
@@ -467,7 +584,11 @@
           owner_name: document.getElementById('regOwnerName').value,
           email: document.getElementById('regEmail').value,
           password: document.getElementById('regPassword').value,
-          location: document.getElementById('regLocation').value
+          location: document.getElementById('regLocation').value,
+          business_type: document.getElementById('regBusinessType').value,
+          phone_number: document.getElementById('regPhone').value,
+          id_doc_number: document.getElementById('regIdDoc').value,
+          dispatch_time: document.getElementById('regDispatchTime').value
         };
 
         const res = await fetch('/api/seller/register', {
@@ -520,8 +641,48 @@
         document.getElementById('logoutBtn').classList.remove('hidden');
 
         document.getElementById('dashStoreName').textContent = currentSeller.store_name;
-        document.getElementById('dashStoreMeta').textContent = `Owner: ${currentSeller.owner_name} • Location: ${currentSeller.location} • Email: ${currentSeller.email}`;
+        document.getElementById('dashStoreMeta').textContent = `Owner: ${currentSeller.owner_name} • Location: ${currentSeller.location} • Email: ${currentSeller.email} • Type: ${currentSeller.business_type || 'Independent Retailer'}`;
         document.getElementById('publicStorefrontLink').href = `/store/${currentSeller.id}`;
+
+        // Render status badge and banner
+        const badge = document.getElementById('dashStatusBadge');
+        const banner = document.getElementById('dashVerificationBanner');
+        const status = currentSeller.status || 'pending_approval';
+
+        if (status === 'verified') {
+          badge.className = "bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ✓ Verified Merchant`;
+          banner.className = "bg-emerald-50 border border-emerald-200 p-4 rounded-2xl flex items-start gap-3";
+          banner.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shrink-0">✓</div>
+            <div class="text-xs">
+              <p class="font-bold text-emerald-900">Store is Verified & Publicly Listed</p>
+              <p class="text-emerald-700 mt-0.5">Your catalog is live on the marketplace, highlighted with the Verified Merchant trust badge, and actively recommended by the AI concierge. Dispatch promise: <strong>${currentSeller.dispatch_time || '24-48 hours'}</strong>.</p>
+            </div>
+          `;
+        } else if (status === 'rejected') {
+          badge.className = "bg-rose-100 text-rose-900 border border-rose-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> ✕ Verification Declined`;
+          banner.className = "bg-rose-50 border border-rose-200 p-4 rounded-2xl flex items-start gap-3";
+          banner.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center font-bold text-sm shrink-0">✕</div>
+            <div class="text-xs">
+              <p class="font-bold text-rose-900">Verification Application Declined</p>
+              <p class="text-rose-700 mt-0.5">${currentSeller.admin_notes || 'Your store documentation did not meet marketplace security standards. Your products remain hidden from public shoppers. Contact admin support for re-verification.'}</p>
+            </div>
+          `;
+        } else {
+          badge.className = "bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1";
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> ⏳ Verification Pending Review`;
+          banner.className = "bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-start gap-3";
+          banner.innerHTML = `
+            <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-sm shrink-0">⏳</div>
+            <div class="text-xs">
+              <p class="font-bold text-amber-900">Identity & Credibility Verification in Progress</p>
+              <p class="text-amber-700 mt-0.5">Welcome! Your business documentation (${currentSeller.business_type || 'Retailer'} • ID/Tax #${currentSeller.id_doc_number || 'On file'}) is currently awaiting review by the platform administrator. You can publish listings right now in this studio — they will automatically become visible across Mercado and in the AI concierge once your store is approved.</p>
+            </div>
+          `;
+        }
 
         await refreshDashboard();
       } else {
@@ -592,6 +753,8 @@
           </div>
         `).join('');
       }
+
+      await loadDemandOpportunities();
     }
 
     function setupPublishForm() {
@@ -643,6 +806,162 @@
       if (!confirm("Are you sure you want to delete this listing?")) return;
       await fetch(`/api/seller/products/${productId}`, { method: 'DELETE' });
       await refreshDashboard();
+    }
+
+    // 5. Market Demand Radar & Quick Stock
+    async function loadDemandOpportunities() {
+      const grid = document.getElementById('demandOpportunitiesGrid');
+      if (!grid) return;
+      try {
+        const res = await fetch('/api/seller/demand-opportunities');
+        if (!res.ok) return;
+        const data = await res.json();
+        const opps = data.opportunities || [];
+
+        if (opps.length === 0) {
+          grid.innerHTML = '<p class="text-xs text-neutral-400 py-4 col-span-3 text-center">No unmet search requests right now. Your catalog is well aligned with customer demand!</p>';
+          return;
+        }
+
+        grid.innerHTML = opps.map(o => `
+          <div class="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200 hover:border-neutral-400 transition-all flex flex-col justify-between space-y-2.5">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">${escapeHtml(o.category)}</span>
+                <span class="text-[9px] font-bold ${o.is_unmet ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-neutral-200 text-neutral-800'} px-2 py-0.5 rounded-full">
+                  ${o.badge}
+                </span>
+              </div>
+              <h4 class="font-extrabold text-sm text-neutral-950 mt-1">${escapeHtml(o.query)}</h4>
+              <p class="text-[11px] text-neutral-600 mt-1 leading-snug">
+                ${escapeHtml(o.recommendation)}
+              </p>
+            </div>
+
+            <div class="pt-2 border-t border-neutral-200/60 flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-neutral-900">Est. ~$${o.suggested_price.toFixed(2)}</span>
+              <button 
+                onclick="quickStockItem('${escapeAttr(o.suggested_title)}', '${escapeAttr(o.suggested_category)}', ${o.suggested_price}, '${escapeAttr(o.suggested_description)}')"
+                class="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-[10px] py-1.5 px-3 rounded-lg transition-transform active:scale-95"
+              >
+                Quick Stock This →
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Demand opps error:', err);
+      }
+    }
+
+    function quickStockItem(title, category, price, desc) {
+      document.getElementById('pTitle').value = title;
+      document.getElementById('pCategory').value = category;
+      document.getElementById('pPrice').value = price;
+      document.getElementById('pDesc').value = desc;
+
+      const form = document.getElementById('addProductForm');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      form.classList.add('ring-2', 'ring-amber-400', 'ring-offset-2');
+      setTimeout(() => {
+        form.classList.remove('ring-2', 'ring-amber-400', 'ring-offset-2');
+      }, 1500);
+    }
+
+    function escapeAttr(str) {
+      if (!str) return '';
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    // 6. Studio Copilot (Merchant AI Advisor)
+    let advisorHistory = [];
+
+    function setupAdvisor() {
+      const modal = document.getElementById('advisorModalBackdrop');
+      const openBtn = document.getElementById('openAdvisorBtn');
+      const closeBtn = document.getElementById('closeAdvisorBtn');
+      const form = document.getElementById('advisorForm');
+      const input = document.getElementById('advisorInput');
+
+      if (openBtn) {
+        openBtn.addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          input.focus();
+        });
+      }
+
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          modal.classList.add('hidden');
+        });
+      }
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        await sendAdvisorMessage(text);
+      });
+    }
+
+    async function sendAdvisorPrompt(text) {
+      document.getElementById('advisorInput').value = text;
+      await sendAdvisorMessage(text);
+    }
+
+    async function sendAdvisorMessage(text) {
+      const messagesBox = document.getElementById('advisorMessages');
+      
+      const userMsgDiv = document.createElement('div');
+      userMsgDiv.className = 'flex justify-end';
+      userMsgDiv.innerHTML = `
+        <div class="bg-neutral-950 text-white px-3.5 py-2 rounded-2xl rounded-br-xs max-w-[85%] leading-relaxed text-xs">
+          ${escapeHtml(text)}
+        </div>
+      `;
+      messagesBox.appendChild(userMsgDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+
+      advisorHistory.push({ role: 'user', content: text });
+
+      const typingDiv = document.createElement('div');
+      typingDiv.id = 'advisorTyping';
+      typingDiv.className = 'flex items-center gap-1 bg-white border border-neutral-200 p-2.5 rounded-2xl w-14 shadow-xs text-xs';
+      typingDiv.innerHTML = '<span class="animate-bounce">●</span><span class="animate-bounce [animation-delay:0.2s]">●</span><span class="animate-bounce [animation-delay:0.4s]">●</span>';
+      messagesBox.appendChild(typingDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+
+      try {
+        const res = await fetch('/api/seller/advisor/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, history: advisorHistory })
+        });
+        const data = await res.json();
+        typingDiv.remove();
+
+        const reply = data.reply || "I analyzed your store catalog against current shopper searches.";
+        advisorHistory.push({ role: 'assistant', content: reply });
+
+        const botMsgDiv = document.createElement('div');
+        botMsgDiv.className = 'flex flex-col gap-1 max-w-[95%]';
+        botMsgDiv.innerHTML = `
+          <div class="bg-white border border-neutral-200 text-neutral-900 p-3.5 rounded-2xl rounded-tl-xs leading-relaxed shadow-xs text-xs whitespace-pre-line">
+            ${escapeHtml(reply)}
+          </div>
+        `;
+        messagesBox.appendChild(botMsgDiv);
+        messagesBox.scrollTop = messagesBox.scrollHeight;
+
+      } catch (err) {
+        typingDiv.remove();
+        console.error(err);
+      }
     }
   </script>
 

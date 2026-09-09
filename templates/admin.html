@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard | Mercado Marketplace</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900 min-h-screen flex flex-col antialiased">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-neutral-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded bg-neutral-950 text-white font-black flex items-center justify-center text-sm">M</div>
+          <span class="text-base font-bold text-neutral-950">Mercado</span>
+        </a>
+        <span class="text-[11px] font-semibold text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded">Admin Portal</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a href="/" class="text-xs font-semibold text-neutral-600 hover:text-neutral-950">
+          ← Public Marketplace
+        </a>
+        <a href="/seller" class="text-xs font-semibold text-neutral-600 hover:text-neutral-950">
+          Seller Studio
+        </a>
+        <button id="logoutAdminBtn" class="hidden text-xs font-semibold text-red-600 hover:text-red-800 border border-red-200 bg-red-50 py-1.5 px-3 rounded-lg transition-colors">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- AUTH CONTAINER (Shown when NOT logged in) -->
+  <div id="authContainer" class="max-w-md w-full mx-auto my-16 p-6 bg-white rounded-2xl border border-neutral-200 shadow-sm space-y-6">
+    <div class="text-center space-y-1">
+      <h1 class="text-xl font-bold text-neutral-950">Admin Sign In</h1>
+      <p class="text-xs text-neutral-500">Enter your platform passcode to manage seller verifications.</p>
+    </div>
+
+    <form id="passcodeForm" class="space-y-4 text-xs">
+      <div>
+        <label class="block font-semibold text-neutral-700 mb-1">Master Passcode</label>
+        <input 
+          type="password" 
+          id="passcodeInput" 
+          required 
+          placeholder="••••••••" 
+          class="w-full p-2.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:bg-white focus:outline-none focus:border-neutral-950 text-neutral-900" 
+        />
+      </div>
+      <p id="passcodeError" class="text-xs text-red-600 font-medium hidden">Incorrect passcode. Please try again.</p>
+      <button 
+        type="submit" 
+        class="w-full bg-neutral-950 hover:bg-neutral-800 text-white font-bold py-2.5 rounded-xl transition-colors"
+      >
+        Sign In
+      </button>
+    </form>
+  </div>
+
+  <!-- DASHBOARD CONTAINER (Shown when LOGGED IN) -->
+  <main id="dashboardContainer" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1 space-y-8">
+    
+    <!-- Top Status / Action Bar -->
+    <div class="bg-white p-6 rounded-2xl border border-neutral-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-extrabold text-neutral-950">Seller Verification</h1>
+        <p class="text-xs text-neutral-500 mt-1">Review merchant applications, verify business credentials, and approve storefront visibility.</p>
+      </div>
+      <button id="refreshBtn" class="text-xs font-semibold text-neutral-800 hover:text-neutral-950 border border-neutral-200 bg-neutral-50 hover:bg-white py-2 px-3 rounded-lg text-center transition-colors self-start sm:self-auto flex items-center gap-1.5">
+        <span>↻</span> Refresh List
+      </button>
+    </div>
+
+    <!-- Quick Metrics (Matching Seller Studio Style) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+        <span class="text-[11px] font-medium text-neutral-500">Pending Review</span>
+        <h3 id="statPending" class="text-2xl font-black text-amber-600 mt-1">0</h3>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+        <span class="text-[11px] font-medium text-neutral-500">Verified Sellers</span>
+        <h3 id="statVerified" class="text-2xl font-black text-emerald-600 mt-1">0</h3>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+        <span class="text-[11px] font-medium text-neutral-500">Declined</span>
+        <h3 id="statRejected" class="text-2xl font-black text-red-600 mt-1">0</h3>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+        <span class="text-[11px] font-medium text-neutral-500">Total Listed Products</span>
+        <h3 id="statProducts" class="text-2xl font-black text-neutral-950 mt-1">0</h3>
+      </div>
+    </div>
+
+    <!-- Filter Tabs (Matching Seller Studio Underline Tabs) -->
+    <div class="flex border-b border-neutral-200 text-xs font-semibold gap-1">
+      <button data-filter="all" class="filter-tab py-2.5 px-4 border-b-2 border-neutral-950 text-neutral-950 font-bold">
+        All Sellers
+      </button>
+      <button data-filter="pending_approval" class="filter-tab py-2.5 px-4 border-b-2 border-transparent text-neutral-400 hover:text-neutral-700 flex items-center gap-1.5">
+        Pending Review
+        <span id="pendingTabBadge" class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.2 rounded-full hidden">0</span>
+      </button>
+      <button data-filter="verified" class="filter-tab py-2.5 px-4 border-b-2 border-transparent text-neutral-400 hover:text-neutral-700">
+        Verified
+      </button>
+      <button data-filter="rejected" class="filter-tab py-2.5 px-4 border-b-2 border-transparent text-neutral-400 hover:text-neutral-700">
+        Declined
+      </button>
+    </div>
+
+    <!-- Seller Queue Container -->
+    <div id="sellerRoster" class="space-y-4">
+      <div class="text-center py-16 text-neutral-400 text-xs">Loading sellers...</div>
+    </div>
+
+  </main>
+
+  <footer class="bg-white border-t border-neutral-200 py-6 text-center text-xs text-neutral-500">
+    Mercado Marketplace • Administrator Dashboard
+  </footer>
+
+  <script>
+    let currentFilter = 'all';
+    let sellersData = [];
+
+    document.addEventListener('DOMContentLoaded', init);
+
+    async function init() {
+      setupPasscode();
+      setupTabs();
+      await checkExistingSession();
+    }
+
+    async function checkExistingSession() {
+      try {
+        const res = await fetch('/api/admin/stats');
+        if (res.status === 200) {
+          showDashboard();
+          const stats = await res.json();
+          renderStats(stats);
+          await loadSellers();
+        } else {
+          showLogin();
+        }
+      } catch (err) {
+        showLogin();
+      }
+    }
+
+    function showDashboard() {
+      document.getElementById('authContainer').classList.add('hidden');
+      document.getElementById('dashboardContainer').classList.remove('hidden');
+      document.getElementById('logoutAdminBtn').classList.remove('hidden');
+    }
+
+    function showLogin() {
+      document.getElementById('authContainer').classList.remove('hidden');
+      document.getElementById('dashboardContainer').classList.add('hidden');
+      document.getElementById('logoutAdminBtn').classList.add('hidden');
+    }
+
+    function setupPasscode() {
+      const form = document.getElementById('passcodeForm');
+      const err = document.getElementById('passcodeError');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const secret = document.getElementById('passcodeInput').value.trim();
+        const res = await fetch('/api/admin/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ secret })
+        });
+        const data = await res.json();
+        if (data.success) {
+          err.classList.add('hidden');
+          showDashboard();
+          await loadStats();
+          await loadSellers();
+        } else {
+          err.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('logoutAdminBtn').addEventListener('click', async () => {
+        showLogin();
+        document.getElementById('passcodeInput').value = '';
+      });
+
+      document.getElementById('refreshBtn').addEventListener('click', async () => {
+        await loadStats();
+        await loadSellers();
+      });
+    }
+
+    function setupTabs() {
+      document.querySelectorAll('.filter-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.filter-tab').forEach(t => {
+            t.className = 'filter-tab py-2.5 px-4 border-b-2 border-transparent text-neutral-400 hover:text-neutral-700 flex items-center gap-1.5';
+          });
+          tab.className = 'filter-tab py-2.5 px-4 border-b-2 border-neutral-950 text-neutral-950 font-bold flex items-center gap-1.5';
+          currentFilter = tab.dataset.filter;
+          renderSellers();
+        });
+      });
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/admin/stats');
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        const stats = await res.json();
+        renderStats(stats);
+      } catch (err) {
+        console.error('Stats load error:', err);
+      }
+    }
+
+    function renderStats(stats) {
+      document.getElementById('statPending').textContent = stats.pending;
+      document.getElementById('statVerified').textContent = stats.verified;
+      document.getElementById('statRejected').textContent = stats.rejected;
+      document.getElementById('statProducts').textContent = stats.total_products;
+
+      const pBadge = document.getElementById('pendingTabBadge');
+      if (stats.pending > 0) {
+        pBadge.textContent = stats.pending;
+        pBadge.classList.remove('hidden');
+      } else {
+        pBadge.classList.add('hidden');
+      }
+    }
+
+    async function loadSellers() {
+      try {
+        const res = await fetch('/api/admin/sellers');
+        if (res.status === 401) {
+          showLogin();
+          return;
+        }
+        sellersData = await res.json();
+        renderSellers();
+      } catch (err) {
+        console.error('Sellers load error:', err);
+      }
+    }
+
+    function renderSellers() {
+      const roster = document.getElementById('sellerRoster');
+      let filtered = sellersData;
+      if (currentFilter !== 'all') {
+        filtered = sellersData.filter(s => s.status === currentFilter);
+      }
+
+      if (filtered.length === 0) {
+        roster.innerHTML = `
+          <div class="bg-white border border-neutral-200 rounded-2xl p-12 text-center text-xs text-neutral-400 space-y-1">
+            <p class="font-bold text-neutral-700">No sellers in this view</p>
+            <p>No merchant records match the selected filter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      roster.innerHTML = filtered.map(s => {
+        let badgeHtml = '';
+        if (s.status === 'verified') {
+          badgeHtml = `<span class="bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ✓ Verified Merchant
+          </span>`;
+        } else if (s.status === 'rejected') {
+          badgeHtml = `<span class="bg-rose-100 text-rose-900 border border-rose-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> ✕ Declined
+          </span>`;
+        } else {
+          badgeHtml = `<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> ⏳ Pending Review
+          </span>`;
+        }
+
+        return `
+          <div class="bg-white border border-neutral-200 rounded-2xl p-6 shadow-xs space-y-4">
+            
+            <!-- Header Row -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+              <div>
+                <div class="flex items-center gap-2.5">
+                  <h3 class="text-base font-extrabold text-neutral-950">${escapeHtml(s.store_name)}</h3>
+                  ${badgeHtml}
+                </div>
+                <p class="text-xs text-neutral-500 mt-1">
+                  Owner: <span class="font-medium text-neutral-800">${escapeHtml(s.owner_name)}</span> • Location: <span class="font-medium text-neutral-800">${escapeHtml(s.location)}</span> • Seller ID: <code class="text-neutral-500 text-[11px]">${s.id}</code>
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <a href="/store/${s.id}" target="_blank" class="text-xs font-semibold text-neutral-700 hover:text-neutral-950 border border-neutral-200 bg-neutral-50 hover:bg-white py-1.5 px-3 rounded-lg text-center transition-colors">
+                  View Storefront ↗
+                </a>
+              </div>
+            </div>
+
+            <!-- KYC Credentials Box -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-neutral-50 p-3.5 rounded-xl border border-neutral-200 text-xs">
+              <div>
+                <span class="text-neutral-400 block text-[10px] uppercase font-bold tracking-wider">Business Type</span>
+                <span class="font-semibold text-neutral-800 mt-0.5 block">${escapeHtml(s.business_type || 'Independent Retailer')}</span>
+              </div>
+              <div>
+                <span class="text-neutral-400 block text-[10px] uppercase font-bold tracking-wider">ID / Reg Number</span>
+                <span class="font-mono text-neutral-900 mt-0.5 block font-semibold">${escapeHtml(s.id_doc_number || 'None provided')}</span>
+              </div>
+              <div>
+                <span class="text-neutral-400 block text-[10px] uppercase font-bold tracking-wider">Phone / WhatsApp</span>
+                <span class="text-neutral-800 mt-0.5 block">${escapeHtml(s.phone_number || 'None provided')}</span>
+              </div>
+              <div>
+                <span class="text-neutral-400 block text-[10px] uppercase font-bold tracking-wider">Email Address</span>
+                <span class="text-neutral-800 mt-0.5 block truncate">${escapeHtml(s.email)}</span>
+              </div>
+            </div>
+
+            <!-- Notes & Decision Actions -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+              <div class="flex-1">
+                <input 
+                  type="text" 
+                  id="note_${s.id}" 
+                  placeholder="Admin verification note (e.g. Identity verified; approved for catalog)" 
+                  value="${escapeHtml(s.admin_notes || '')}"
+                  class="w-full p-2 bg-neutral-50 border border-neutral-200 rounded-lg text-xs text-neutral-800 focus:bg-white focus:outline-none focus:border-neutral-950"
+                />
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button 
+                  onclick="updateSellerStatus('${s.id}', 'approve')" 
+                  class="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs py-2 px-4 rounded-xl transition-colors"
+                >
+                  ✓ Approve
+                </button>
+                <button 
+                  onclick="updateSellerStatus('${s.id}', 'reject')" 
+                  class="border border-neutral-200 hover:border-neutral-300 text-neutral-700 hover:text-red-700 hover:bg-red-50 font-bold text-xs py-2 px-4 rounded-xl transition-colors"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateSellerStatus(sellerId, action) {
+      const noteInput = document.getElementById('note_' + sellerId);
+      const admin_notes = noteInput ? noteInput.value.trim() : '';
+
+      try {
+        const res = await fetch(`/api/admin/sellers/${sellerId}/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ admin_notes })
+        });
+        const data = await res.json();
+        if (data.success) {
+          await loadStats();
+          await loadSellers();
+        } else {
+          alert(data.error || `Failed to ${action} seller`);
+        }
+      } catch (err) {
+        console.error('Action error:', err);
+        alert('Server error processing verification decision');
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>

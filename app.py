@@ -81,11 +81,26 @@ def init_db():
         )
         """)
 
-        # Migration: ensure dispatch_time column exists
+        # Migration: ensure credibility and dispatch columns exist
         cursor.execute("PRAGMA table_info(sellers)")
         seller_cols = [c[1] for c in cursor.fetchall()]
         if "dispatch_time" not in seller_cols:
             cursor.execute("ALTER TABLE sellers ADD COLUMN dispatch_time TEXT DEFAULT 'Ships within 24-48 hours'")
+        if "status" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN status TEXT DEFAULT 'pending_approval'")
+            # Automatically verify pre-existing sellers so existing catalog remains intact
+            cursor.execute("UPDATE sellers SET status = 'verified' WHERE status IS NULL OR status = 'pending_approval'")
+        if "business_type" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN business_type TEXT DEFAULT 'Independent Retailer'")
+        if "id_doc_number" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN id_doc_number TEXT")
+        if "phone_number" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN phone_number TEXT")
+        if "admin_notes" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN admin_notes TEXT")
+        if "verified_at" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN verified_at TIMESTAMP")
+            cursor.execute("UPDATE sellers SET verified_at = CURRENT_TIMESTAMP WHERE status = 'verified'")
 
         # 2. Listed Products
         cursor.execute("""
@@ -150,6 +165,40 @@ def init_db():
         )
         """)
 
+        # 6. Customer Demand Signals (Market Opportunity Intelligence)
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS demand_signals (
+            id TEXT PRIMARY KEY,
+            query TEXT NOT NULL,
+            category TEXT,
+            source TEXT DEFAULT 'search_bar',
+            match_count INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """)
+
+        # Seed initial market demand signals if empty so sellers immediately get intelligent restock insights
+        cursor.execute("SELECT COUNT(*) as count FROM demand_signals")
+        if cursor.fetchone()["count"] == 0:
+            sample_signals = [
+                ("sig-101", "Puma Suede Classic", "Footwear", "ai_chat", 0),
+                ("sig-102", "Puma Suede", "Footwear", "search_bar", 0),
+                ("sig-103", "Puma sneakers black", "Footwear", "ai_chat", 0),
+                ("sig-104", "Timberland Boots 6-inch", "Footwear", "search_bar", 0),
+                ("sig-105", "Timberland boots brown", "Footwear", "ai_chat", 0),
+                ("sig-106", "Chelsea boots leather", "Footwear", "search_bar", 0),
+                ("sig-107", "Air Force-1 Size UK 10", "Footwear", "ai_chat", 1),
+                ("sig-108", "Air Force-1 Black", "Footwear", "ai_chat", 1),
+                ("sig-109", "Wireless noise cancelling headphones", "Electronics", "search_bar", 0),
+                ("sig-110", "Smart Watch waterproof", "Electronics", "ai_chat", 0),
+                ("sig-111", "Vintage oversized graphic hoodie", "Apparel", "search_bar", 0),
+                ("sig-112", "Canvas laptop backpack", "Accessories", "search_bar", 0),
+            ]
+            cursor.executemany("""
+            INSERT INTO demand_signals (id, query, category, source, match_count)
+            VALUES (?, ?, ?, ?, ?)
+            """, sample_signals)
+
         conn.commit()
 
 init_db()
@@ -211,6 +260,9 @@ def seller_register():
     password = data.get("password", "")
     location = data.get("location", "").strip()
     dispatch_time = data.get("dispatch_time", "Ships within 24-48 hours").strip()
+    business_type = data.get("business_type", "Independent Retailer").strip()
+    id_doc_number = data.get("id_doc_number", "").strip()
+    phone_number = data.get("phone_number", "").strip()
 
     if not store_name or not owner_name or not email or not password:
         return jsonify({"error": "All required fields must be filled"}), 400
@@ -222,14 +274,23 @@ def seller_register():
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-            INSERT INTO sellers (id, store_name, owner_name, email, password_hash, location, dispatch_time)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (seller_id, store_name, owner_name, email, pw_hash, location, dispatch_time))
+            INSERT INTO sellers (
+                id, store_name, owner_name, email, password_hash, location, dispatch_time,
+                status, business_type, id_doc_number, phone_number
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?)
+            """, (seller_id, store_name, owner_name, email, pw_hash, location, dispatch_time,
+                  business_type, id_doc_number, phone_number))
             conn.commit()
 
         session["seller_id"] = seller_id
         session["store_name"] = store_name
-        return jsonify({"success": True, "seller_id": seller_id, "store_name": store_name}), 201
+        return jsonify({
+            "success": True, 
+            "seller_id": seller_id, 
+            "store_name": store_name,
+            "status": "pending_approval"
+        }), 201
     except sqlite3.IntegrityError:
         return jsonify({"error": "A store with this email already exists"}), 409
     except Exception as e:
@@ -260,6 +321,8 @@ def seller_login():
             "owner_name": seller["owner_name"],
             "email": seller["email"],
             "location": seller["location"],
+            "status": seller["status"] if "status" in seller.keys() else "pending_approval",
+            "business_type": seller["business_type"] if "business_type" in seller.keys() else "Independent Retailer",
             "dispatch_time": seller["dispatch_time"] if "dispatch_time" in seller.keys() else "Ships within 24-48 hours"
         })
 
@@ -271,7 +334,11 @@ def seller_me():
 
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, store_name, owner_name, email, location, dispatch_time FROM sellers WHERE id = ?", (seller_id,))
+        cursor.execute("""
+        SELECT id, store_name, owner_name, email, location, dispatch_time, 
+               status, business_type, id_doc_number, phone_number, verified_at, admin_notes
+        FROM sellers WHERE id = ?
+        """, (seller_id,))
         seller = cursor.fetchone()
         if not seller:
             session.clear()
@@ -396,6 +463,97 @@ def seller_get_stats():
         "total_revenue": round(sales_stats["total_revenue"], 2)
     })
 
+@app.route("/api/seller/demand-opportunities", methods=["GET"])
+def seller_demand_opportunities():
+    seller_id = session.get("seller_id")
+    if not seller_id:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT DISTINCT category FROM products WHERE seller_id = ?", (seller_id,))
+        rows = cursor.fetchall()
+        seller_categories = [r["category"] for r in rows] or ["Footwear"]
+
+        placeholders = ",".join("?" for _ in seller_categories)
+        sql = f"""
+        SELECT query, category, COUNT(*) as frequency,
+               SUM(CASE WHEN match_count = 0 THEN 1 ELSE 0 END) as unmet_count,
+               MAX(created_at) as latest_request
+        FROM demand_signals
+        WHERE category IN ({placeholders}) OR category = 'General'
+        GROUP BY LOWER(query)
+        ORDER BY unmet_count DESC, frequency DESC
+        LIMIT 6
+        """
+        cursor.execute(sql, seller_categories)
+        signals = cursor.fetchall()
+
+        if len(signals) < 3:
+            cursor.execute("""
+            SELECT query, category, COUNT(*) as frequency,
+                   SUM(CASE WHEN match_count = 0 THEN 1 ELSE 0 END) as unmet_count,
+                   MAX(created_at) as latest_request
+            FROM demand_signals
+            GROUP BY LOWER(query)
+            ORDER BY unmet_count DESC, frequency DESC
+            LIMIT 6
+            """)
+            signals = cursor.fetchall()
+
+        opportunities = []
+        for s in signals:
+            unmet = s["unmet_count"] > 0
+            cat = s["category"] if s["category"] != "General" else (seller_categories[0] if seller_categories else "Footwear")
+            q_clean = s["query"].title()
+
+            price_hint = 65.0
+            ql = q_clean.lower()
+            if "boot" in ql: price_hint = 89.0
+            elif "suede" in ql: price_hint = 75.0
+            elif "watch" in ql: price_hint = 45.0
+            elif "headphone" in ql: price_hint = 55.0
+            elif "hoodie" in ql: price_hint = 40.0
+            elif "backpack" in ql: price_hint = 35.0
+
+            opportunities.append({
+                "query": q_clean,
+                "category": cat,
+                "searches_count": s["frequency"],
+                "unmet_count": s["unmet_count"],
+                "is_unmet": unmet,
+                "badge": "High Demand (0 current sellers)" if unmet else "Popular Request",
+                "recommendation": f"{s['frequency']} shoppers recently searched for '{q_clean}'. Listing this item gives you high customer capture with minimal competition.",
+                "suggested_title": q_clean,
+                "suggested_category": cat,
+                "suggested_price": price_hint,
+                "suggested_description": f"High-demand {cat} item requested by shoppers on Mercado. Premium quality, authentic fit, and fast dispatch."
+            })
+
+    return jsonify({
+        "seller_categories": seller_categories,
+        "opportunities": opportunities
+    })
+
+@app.route("/api/seller/advisor/chat", methods=["POST"])
+def seller_advisor_chat():
+    seller_id = session.get("seller_id")
+    if not seller_id:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.json or {}
+    message = data.get("message", "").strip()
+    history = data.get("history", [])
+
+    if not message:
+        return jsonify({
+            "reply": "Hello! I am your Studio Copilot. Ask me about high-demand items shoppers are searching for, pricing strategy, or size/color recommendations.",
+            "suggested_actions": ["What products are in highest demand?", "What sizes should I restock?", "How should I price new items?"]
+        })
+
+    response = agent_service.execute_seller_advisor_chat(seller_id, message, history=history)
+    return jsonify(response)
+
 # ==========================================
 # PUBLIC MARKETPLACE API
 # ==========================================
@@ -407,10 +565,10 @@ def public_get_products():
     q = request.args.get("q", "").strip().lower()
 
     sql = """
-    SELECT p.*, s.store_name, s.location as store_location, s.dispatch_time
+    SELECT p.*, s.store_name, s.location as store_location, s.dispatch_time, s.status as seller_status
     FROM products p
     JOIN sellers s ON p.seller_id = s.id
-    WHERE 1=1
+    WHERE s.status = 'verified'
     """
     params = []
 
@@ -443,6 +601,17 @@ def public_get_products():
 
             products.append(p)
 
+        if q and len(q) >= 3:
+            try:
+                sig_id = f"sig-{int(datetime.now().timestamp() * 1000) % 1000000}"
+                cursor.execute("""
+                INSERT INTO demand_signals (id, query, category, source, match_count)
+                VALUES (?, ?, ?, 'search_bar', ?)
+                """, (sig_id, q, category or "General", len(products)))
+                conn.commit()
+            except Exception:
+                pass
+
     return jsonify(products)
 
 @app.route("/api/products/<product_id>", methods=["GET"])
@@ -450,10 +619,10 @@ def public_get_product_detail(product_id):
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        SELECT p.*, s.store_name, s.owner_name, s.location as store_location, s.dispatch_time, s.email as store_email
+        SELECT p.*, s.store_name, s.owner_name, s.location as store_location, s.dispatch_time, s.email as store_email, s.status as seller_status
         FROM products p
         JOIN sellers s ON p.seller_id = s.id
-        WHERE p.id = ?
+        WHERE p.id = ? AND s.status = 'verified'
         """, (product_id,))
         row = cursor.fetchone()
         if not row:
@@ -477,9 +646,11 @@ def public_get_sellers():
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        SELECT s.id, s.store_name, s.owner_name, s.location, s.dispatch_time, s.created_at, COUNT(p.id) as product_count
+        SELECT s.id, s.store_name, s.owner_name, s.location, s.dispatch_time, s.created_at,
+               s.status, s.verified_at, COUNT(p.id) as product_count
         FROM sellers s
         LEFT JOIN products p ON s.id = p.seller_id
+        WHERE s.status = 'verified'
         GROUP BY s.id
         ORDER BY s.created_at DESC
         """)
@@ -490,7 +661,11 @@ def public_get_sellers():
 def public_get_seller_profile(seller_id):
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, store_name, owner_name, location, dispatch_time, email, created_at FROM sellers WHERE id = ?", (seller_id,))
+        cursor.execute("""
+        SELECT id, store_name, owner_name, location, dispatch_time, email, created_at,
+               status, business_type, verified_at
+        FROM sellers WHERE id = ?
+        """, (seller_id,))
         row = cursor.fetchone()
         if not row:
             return jsonify({"error": "Seller not found"}), 404
@@ -583,14 +758,121 @@ def public_add_review():
     return jsonify({"success": True}), 201
 
 # ==========================================
-# ASSISTANT API (DYNAMIC CONCIERGE)
+# ADMIN PORTAL
 # ==========================================
+
+ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "mercado-admin-2026")
+
+@app.route("/admin")
+def admin_page():
+    return render_template("admin.html")
+
+@app.route("/api/admin/verify", methods=["POST"])
+def admin_verify():
+    data = request.json or {}
+    if data.get("secret") == ADMIN_SECRET:
+        session["is_admin"] = True
+        return jsonify({"success": True})
+    return jsonify({"error": "Invalid passcode"}), 401
+
+def require_admin():
+    """Return error response if not admin, else None."""
+    if not session.get("is_admin"):
+        return jsonify({"error": "Unauthorized"}), 401
+    return None
+
+@app.route("/api/admin/stats", methods=["GET"])
+def admin_stats():
+    err = require_admin()
+    if err: return err
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as c FROM sellers WHERE status = 'pending_approval'")
+        pending = cursor.fetchone()["c"]
+        cursor.execute("SELECT COUNT(*) as c FROM sellers WHERE status = 'verified'")
+        verified = cursor.fetchone()["c"]
+        cursor.execute("SELECT COUNT(*) as c FROM sellers WHERE status = 'rejected'")
+        rejected = cursor.fetchone()["c"]
+        cursor.execute("SELECT COUNT(*) as c FROM products")
+        total_products = cursor.fetchone()["c"]
+        cursor.execute("SELECT COUNT(*) as c FROM orders")
+        total_orders = cursor.fetchone()["c"]
+    return jsonify({
+        "pending": pending,
+        "verified": verified,
+        "rejected": rejected,
+        "total_products": total_products,
+        "total_orders": total_orders
+    })
+
+@app.route("/api/admin/sellers", methods=["GET"])
+def admin_list_sellers():
+    err = require_admin()
+    if err: return err
+    status_filter = request.args.get("status", "all")
+    with get_db() as conn:
+        cursor = conn.cursor()
+        if status_filter == "all":
+            cursor.execute("""
+            SELECT id, store_name, owner_name, email, location, business_type,
+                   id_doc_number, phone_number, status, admin_notes, verified_at, created_at
+            FROM sellers ORDER BY created_at DESC
+            """)
+        else:
+            cursor.execute("""
+            SELECT id, store_name, owner_name, email, location, business_type,
+                   id_doc_number, phone_number, status, admin_notes, verified_at, created_at
+            FROM sellers WHERE status = ? ORDER BY created_at DESC
+            """, (status_filter,))
+        sellers = [dict(r) for r in cursor.fetchall()]
+    return jsonify(sellers)
+
+@app.route("/api/admin/sellers/<seller_id>/approve", methods=["POST"])
+def admin_approve_seller(seller_id):
+    err = require_admin()
+    if err: return err
+    data = request.json or {}
+    admin_notes = data.get("admin_notes", "").strip()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        UPDATE sellers SET status = 'verified', verified_at = CURRENT_TIMESTAMP, admin_notes = ?
+        WHERE id = ?
+        """, (admin_notes, seller_id))
+        conn.commit()
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Seller not found"}), 404
+    return jsonify({"success": True, "seller_id": seller_id, "status": "verified"})
+
+@app.route("/api/admin/sellers/<seller_id>/reject", methods=["POST"])
+def admin_reject_seller(seller_id):
+    err = require_admin()
+    if err: return err
+    data = request.json or {}
+    admin_notes = data.get("admin_notes", "").strip()
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+        UPDATE sellers SET status = 'rejected', admin_notes = ?
+        WHERE id = ?
+        """, (admin_notes, seller_id))
+        conn.commit()
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Seller not found"}), 404
+    return jsonify({"success": True, "seller_id": seller_id, "status": "rejected"})
+
+# ==========================================
+# ASSISTANT API (AZURE AI FOUNDRY AGENT)
+# ==========================================
+
+import agent_service
 
 @app.route("/api/assistant/chat", methods=["POST"])
 def assistant_chat():
-    import re
     data = request.json or {}
     message = data.get("message", "").strip()
+    history = data.get("history", [])
+
     if not message:
         return jsonify({
             "reply": "How can I help you today? You can search for products, check sizing, or ask about delivery and return policies.",
@@ -598,151 +880,9 @@ def assistant_chat():
             "suggested_actions": ["Browse All Products", "Return Policy", "Delivery Times"]
         })
 
-    lower_msg = message.lower()
-    
-    # 1. Price constraint extraction (e.g., "under 70", "below $80")
-    max_price = None
-    price_match = re.search(r'(?:under|below|less than|max)\s*\$?\s*(\d+(?:\.\d+)?)', lower_msg)
-    if price_match:
-        try:
-            max_price = float(price_match.group(1))
-        except ValueError:
-            pass
-
-    # 2. Dynamic policy lookup
-    policy_snippet = None
-    if any(w in lower_msg for w in ["return", "exchange", "refund", "size exchange", "replace"]):
-        p = MARKETPLACE_POLICIES.get("returns_and_exchanges", {})
-        policy_snippet = {
-            "title": p.get("title"),
-            "badge": "30-Day Free Returns",
-            "summary": p.get("summary"),
-            "conditions": p.get("conditions", [])
-        }
-    elif any(w in lower_msg for w in ["cash on delivery", "cod", "inspect", "inspection", "pay", "payment", "mobile money"]):
-        p = MARKETPLACE_POLICIES.get("payment_and_cod", {})
-        policy_snippet = {
-            "title": p.get("title"),
-            "badge": "Inspect Before Paying",
-            "summary": p.get("cod_inspection_rule"),
-            "methods": p.get("methods", [])
-        }
-    elif any(w in lower_msg for w in ["ship", "shipping", "deliver", "delivery", "dispatch", "how long"]):
-        p = MARKETPLACE_POLICIES.get("shipping_and_delivery", {})
-        policy_snippet = {
-            "title": p.get("title"),
-            "badge": "Free Delivery > $50",
-            "summary": f"Metro areas: {p.get('timelines', {}).get('metro_local')}. Regional: {p.get('timelines', {}).get('regional_cross_border')}.",
-            "guarantee": p.get("dispatch_guarantee")
-        }
-    elif any(w in lower_msg for w in ["size", "sizes", "fit", "fitting", "chart", "uk", "us"]):
-        policy_snippet = {
-            "title": "Footwear Sizing & Conversion Guide",
-            "badge": "True to Size",
-            "summary": "Our shoes use standard UK sizing (UK 6 = EU 40, UK 7 = EU 41, UK 8 = EU 42, UK 9 = EU 43, UK 10 = EU 44, UK 11 = EU 45). If between sizes, order true to size. Free exchanges within 30 days!"
-        }
-
-    # 3. Dynamic Database Search across all live products
-    stop_words = {"the", "for", "and", "with", "show", "what", "find", "can", "you", "are", "have", "want", "like", "need", "get", "got", "look", "looking", "this", "that"}
-    tokens = [t for t in re.findall(r'\b\w+\b', lower_msg) if len(t) > 2 and t not in stop_words]
-
-    matched_products = []
-    with get_db() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT p.id, p.seller_id, p.title, p.description, p.price, p.category, 
-                   p.image_url, p.stock, p.sizes_json, p.colors_json, s.store_name, s.dispatch_time
-            FROM products p
-            JOIN sellers s ON p.seller_id = s.id
-            WHERE p.stock > 0
-        """)
-        rows = cursor.fetchall()
-
-    for r in rows:
-        title = r["title"] or ""
-        desc = r["description"] or ""
-        cat = r["category"] or ""
-        store = r["store_name"] or ""
-        price = float(r["price"])
-        sizes = json.loads(r["sizes_json"] or "[]")
-        colors = json.loads(r["colors_json"] or "[]")
-
-        if max_price is not None and price > max_price:
-            continue
-
-        score = 0
-        category_synonyms = {
-            "Footwear": ["shoe", "shoes", "sneaker", "sneakers", "kicks", "boots", "sandals", "trainers", "footwear"],
-            "Apparel": ["cloth", "clothes", "clothing", "shirt", "shirts", "t-shirt", "tee", "pants", "trousers", "jacket", "hoodie", "dress", "apparel"],
-            "Electronics": ["phone", "electronics", "gadget", "watch", "charger", "laptop", "audio", "headphone"],
-            "Accessories": ["bag", "bags", "backpack", "belt", "wallet", "cap", "hat", "accessory", "accessories"]
-        }
-        for syn_cat, syn_words in category_synonyms.items():
-            if cat.lower() == syn_cat.lower():
-                for syn in syn_words:
-                    if syn in lower_msg:
-                        score += 5
-                        break
-
-        for token in tokens:
-            if token in title.lower():
-                score += 5
-            elif token in cat.lower():
-                score += 4
-            elif token in desc.lower():
-                score += 2
-            elif token in store.lower():
-                score += 3
-            for c in colors:
-                if token in c.lower():
-                    score += 4
-            for s in sizes:
-                if token in s.lower():
-                    score += 4
-
-        matched_products.append({
-            "product": {
-                "id": r["id"],
-                "title": title,
-                "price": price,
-                "category": cat,
-                "description": desc,
-                "image_url": r["image_url"] or "/static/uploads/placeholder.jpg",
-                "stock": r["stock"],
-                "sizes": sizes,
-                "colors": colors,
-                "store_name": store,
-                "dispatch_time": r["dispatch_time"]
-            },
-            "score": score
-        })
-
-    # Sort descending by score
-    matched_products.sort(key=lambda x: x["score"], reverse=True)
-    products = [p["product"] for p in matched_products if p["score"] > 0]
-
-    # If no specific keyword matches were found but user just said "show products" or similar
-    if not products and any(w in lower_msg for w in ["all", "everything", "products", "items", "browse", "catalog"]):
-        products = [p["product"] for p in matched_products][:6]
-
-    # Construct dynamic reply
-    if products:
-        reply = f"I found {len(products)} live product{'s' if len(products) != 1 else ''} matching your search from our verified merchants. Click 'Select Size & Add' on any item to customize your size, pick a color, and add it to your bag."
-    elif policy_snippet:
-        reply = f"Here is the official platform information regarding your question. You can also explore our active inventory or check delivery options below."
-    else:
-        reply = "I couldn't find any listings matching those exact search terms in our live database. Try searching by shoe model, category (Footwear, Apparel), or ask about our store policies."
-
-    suggested = ["30-Day Return Policy", "Delivery Timelines", "Payment & COD"]
-    if products:
-        suggested.insert(0, "How do shoe sizes work?")
-
-    return jsonify({
-        "reply": reply,
-        "products": products,
-        "policy_snippet": policy_snippet,
-        "suggested_actions": suggested
-    })
+    # Execute the autonomous tool-calling agent grounded in SQLite
+    response = agent_service.execute_agent_chat(message, history=history)
+    return jsonify(response)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
