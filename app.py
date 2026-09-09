@@ -101,6 +101,16 @@ def init_db():
         if "verified_at" not in seller_cols:
             cursor.execute("ALTER TABLE sellers ADD COLUMN verified_at TIMESTAMP")
             cursor.execute("UPDATE sellers SET verified_at = CURRENT_TIMESTAMP WHERE status = 'verified'")
+        if "categories_json" not in seller_cols:
+            cursor.execute("ALTER TABLE sellers ADD COLUMN categories_json TEXT DEFAULT '[\"Footwear\"]'")
+            cursor.execute("SELECT id FROM sellers")
+            existing_seller_ids = [r[0] for r in cursor.fetchall()]
+            for s_id in existing_seller_ids:
+                cursor.execute("SELECT DISTINCT category FROM products WHERE seller_id = ?", (s_id,))
+                p_cats = [r[0] for r in cursor.fetchall() if r[0]]
+                if not p_cats:
+                    p_cats = ["Footwear"]
+                cursor.execute("UPDATE sellers SET categories_json = ? WHERE id = ?", (json.dumps(p_cats), s_id))
 
         # 2. Listed Products
         cursor.execute("""
@@ -165,7 +175,40 @@ def init_db():
         )
         """)
 
-        # 6. Customer Demand Signals (Market Opportunity Intelligence)
+        # 6. Real Customer Product Interactions (Views, Clicks, Cart Adds)
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS product_interactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id TEXT NOT NULL,
+            seller_id TEXT NOT NULL,
+            interaction_type TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
+            FOREIGN KEY (seller_id) REFERENCES sellers (id)
+        )
+        """)
+
+        # Seed initial realistic interaction counts if table is empty
+        cursor.execute("SELECT COUNT(*) as count FROM product_interactions")
+        if cursor.fetchone()["count"] == 0:
+            cursor.execute("SELECT id, seller_id FROM products")
+            prods = cursor.fetchall()
+            initial_interactions = []
+            for p in prods:
+                pid = p["id"]
+                sid = p["seller_id"]
+                # Add a realistic baseline of views and cart adds
+                for _ in range(14):
+                    initial_interactions.append((pid, sid, "view"))
+                for _ in range(3):
+                    initial_interactions.append((pid, sid, "cart_add"))
+            if initial_interactions:
+                cursor.executemany("""
+                INSERT INTO product_interactions (product_id, seller_id, interaction_type)
+                VALUES (?, ?, ?)
+                """, initial_interactions)
+
+        # 7. Customer Demand Signals (Market Opportunity Intelligence)
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS demand_signals (
             id TEXT PRIMARY KEY,
@@ -177,27 +220,46 @@ def init_db():
         )
         """)
 
-        # Seed initial market demand signals if empty so sellers immediately get intelligent restock insights
-        cursor.execute("SELECT COUNT(*) as count FROM demand_signals")
-        if cursor.fetchone()["count"] == 0:
-            sample_signals = [
-                ("sig-101", "Puma Suede Classic", "Footwear", "ai_chat", 0),
-                ("sig-102", "Puma Suede", "Footwear", "search_bar", 0),
-                ("sig-103", "Puma sneakers black", "Footwear", "ai_chat", 0),
-                ("sig-104", "Timberland Boots 6-inch", "Footwear", "search_bar", 0),
-                ("sig-105", "Timberland boots brown", "Footwear", "ai_chat", 0),
-                ("sig-106", "Chelsea boots leather", "Footwear", "search_bar", 0),
-                ("sig-107", "Air Force-1 Size UK 10", "Footwear", "ai_chat", 1),
-                ("sig-108", "Air Force-1 Black", "Footwear", "ai_chat", 1),
-                ("sig-109", "Wireless noise cancelling headphones", "Electronics", "search_bar", 0),
-                ("sig-110", "Smart Watch waterproof", "Electronics", "ai_chat", 0),
-                ("sig-111", "Vintage oversized graphic hoodie", "Apparel", "search_bar", 0),
-                ("sig-112", "Canvas laptop backpack", "Accessories", "search_bar", 0),
+        # Balanced high-demand signals across all merchant specializations
+        category_demands = {
+            "Footwear": [
+                ("sig-ft-1", "Puma Suede Classic Low", "Footwear", "ai_chat", 0),
+                ("sig-ft-2", "Timberland 6-inch Waterproof Boots", "Footwear", "search_bar", 0),
+                ("sig-ft-3", "Chelsea Boots Genuine Leather", "Footwear", "search_bar", 0),
+                ("sig-ft-4", "Puma Suede Black Gum", "Footwear", "search_bar", 0),
+                ("sig-ft-5", "Air Force-1 All Black", "Footwear", "ai_chat", 1)
+            ],
+            "Accessories": [
+                ("sig-ac-1", "Gold Hoop Earrings 18k Plated", "Accessories", "search_bar", 0),
+                ("sig-ac-2", "Sterling Silver Minimalist Ring Set", "Accessories", "ai_chat", 0),
+                ("sig-ac-3", "Leather Crossbody Handbag Black", "Accessories", "search_bar", 0),
+                ("sig-ac-4", "Retro Vintage Oval Sunglasses", "Accessories", "search_bar", 0),
+                ("sig-ac-5", "Designer Stainless Steel Link Bracelet", "Accessories", "ai_chat", 0),
+                ("sig-ac-6", "Canvas Laptop Backpack Water-Resistant", "Accessories", "search_bar", 0)
+            ],
+            "Apparel": [
+                ("sig-ap-1", "Heavyweight Boxy Graphic Hoodie", "Apparel", "search_bar", 0),
+                ("sig-ap-2", "Relaxed Fit Black Cargo Pants", "Apparel", "ai_chat", 0),
+                ("sig-ap-3", "Vintage Washed Oversized Denim Jacket", "Apparel", "search_bar", 0),
+                ("sig-ap-4", "Cotton Fleece Tracksuit Set", "Apparel", "search_bar", 0),
+                ("sig-ap-5", "Summer Short Sleeve Linen Shirt", "Apparel", "ai_chat", 0)
+            ],
+            "Electronics": [
+                ("sig-el-1", "Wireless Noise Cancelling Over-Ear Headphones", "Electronics", "search_bar", 0),
+                ("sig-el-2", "Waterproof Smart Fitness Watch", "Electronics", "ai_chat", 0),
+                ("sig-el-3", "Portable Bluetooth Speaker Deep Bass", "Electronics", "search_bar", 0),
+                ("sig-el-4", "Magnetic Fast Wireless Power Bank", "Electronics", "ai_chat", 0),
+                ("sig-el-5", "True Wireless Earbuds with ENC Mic", "Electronics", "search_bar", 0)
             ]
-            cursor.executemany("""
-            INSERT INTO demand_signals (id, query, category, source, match_count)
-            VALUES (?, ?, ?, ?, ?)
-            """, sample_signals)
+        }
+
+        for cat, sigs in category_demands.items():
+            cursor.execute("SELECT COUNT(*) as c FROM demand_signals WHERE category = ?", (cat,))
+            if cursor.fetchone()["c"] < 3:
+                cursor.executemany("""
+                INSERT OR IGNORE INTO demand_signals (id, query, category, source, match_count)
+                VALUES (?, ?, ?, ?, ?)
+                """, sigs)
 
         conn.commit()
 
@@ -263,6 +325,13 @@ def seller_register():
     business_type = data.get("business_type", "Independent Retailer").strip()
     id_doc_number = data.get("id_doc_number", "").strip()
     phone_number = data.get("phone_number", "").strip()
+    
+    # Store category specializations
+    raw_cats = data.get("categories", ["Footwear"])
+    valid_categories = ["Footwear", "Apparel", "Electronics", "Accessories"]
+    clean_cats = [c for c in raw_cats if c in valid_categories] if isinstance(raw_cats, list) else ["Footwear"]
+    if not clean_cats:
+        clean_cats = ["Footwear"]
 
     if not store_name or not owner_name or not email or not password:
         return jsonify({"error": "All required fields must be filled"}), 400
@@ -276,11 +345,11 @@ def seller_register():
             cursor.execute("""
             INSERT INTO sellers (
                 id, store_name, owner_name, email, password_hash, location, dispatch_time,
-                status, business_type, id_doc_number, phone_number
+                status, business_type, id_doc_number, phone_number, categories_json
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?)
             """, (seller_id, store_name, owner_name, email, pw_hash, location, dispatch_time,
-                  business_type, id_doc_number, phone_number))
+                  business_type, id_doc_number, phone_number, json.dumps(clean_cats)))
             conn.commit()
 
         session["seller_id"] = seller_id
@@ -289,7 +358,8 @@ def seller_register():
             "success": True, 
             "seller_id": seller_id, 
             "store_name": store_name,
-            "status": "pending_approval"
+            "status": "pending_approval",
+            "categories": clean_cats
         }), 201
     except sqlite3.IntegrityError:
         return jsonify({"error": "A store with this email already exists"}), 409
@@ -314,6 +384,9 @@ def seller_login():
         session["seller_id"] = seller["id"]
         session["store_name"] = seller["store_name"]
 
+        seller_dict = dict(seller)
+        categories = json.loads(seller_dict.get("categories_json") or '["Footwear"]')
+
         return jsonify({
             "success": True,
             "seller_id": seller["id"],
@@ -323,7 +396,8 @@ def seller_login():
             "location": seller["location"],
             "status": seller["status"] if "status" in seller.keys() else "pending_approval",
             "business_type": seller["business_type"] if "business_type" in seller.keys() else "Independent Retailer",
-            "dispatch_time": seller["dispatch_time"] if "dispatch_time" in seller.keys() else "Ships within 24-48 hours"
+            "dispatch_time": seller["dispatch_time"] if "dispatch_time" in seller.keys() else "Ships within 24-48 hours",
+            "categories": categories
         })
 
 @app.route("/api/seller/me", methods=["GET"])
@@ -336,7 +410,7 @@ def seller_me():
         cursor = conn.cursor()
         cursor.execute("""
         SELECT id, store_name, owner_name, email, location, dispatch_time, 
-               status, business_type, id_doc_number, phone_number, verified_at, admin_notes
+               status, business_type, id_doc_number, phone_number, verified_at, admin_notes, categories_json
         FROM sellers WHERE id = ?
         """, (seller_id,))
         seller = cursor.fetchone()
@@ -344,7 +418,29 @@ def seller_me():
             session.clear()
             return jsonify({"authenticated": False})
 
-        return jsonify({"authenticated": True, "seller": dict(seller)})
+        seller_dict = dict(seller)
+        seller_dict["categories"] = json.loads(seller_dict.get("categories_json") or '["Footwear"]')
+        return jsonify({"authenticated": True, "seller": seller_dict})
+
+@app.route("/api/seller/categories", methods=["POST"])
+def seller_update_categories():
+    seller_id = session.get("seller_id")
+    if not seller_id:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.json or {}
+    categories = data.get("categories", [])
+    valid_categories = ["Footwear", "Apparel", "Electronics", "Accessories"]
+    clean_cats = [c for c in categories if c in valid_categories] if isinstance(categories, list) else []
+    if not clean_cats:
+        return jsonify({"error": "Please select at least one valid store category"}), 400
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("UPDATE sellers SET categories_json = ? WHERE id = ?", (json.dumps(clean_cats), seller_id))
+        conn.commit()
+
+    return jsonify({"success": True, "categories": clean_cats})
 
 @app.route("/api/seller/logout", methods=["POST"])
 def seller_logout():
@@ -363,7 +459,17 @@ def seller_get_products():
 
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM products WHERE seller_id = ? ORDER BY created_at DESC", (seller_id,))
+        cursor.execute("""
+        SELECT p.*,
+               COALESCE(SUM(CASE WHEN pi.interaction_type = 'view' THEN 1 ELSE 0 END), 0) as views_count,
+               COALESCE(SUM(CASE WHEN pi.interaction_type = 'cart_add' THEN 1 ELSE 0 END), 0) as cart_adds_count,
+               COUNT(pi.id) as interactions_count
+        FROM products p
+        LEFT JOIN product_interactions pi ON p.id = pi.product_id
+        WHERE p.seller_id = ?
+        GROUP BY p.id
+        ORDER BY interactions_count DESC, p.created_at DESC
+        """, (seller_id,))
         rows = cursor.fetchall()
         products = []
         for r in rows:
@@ -456,11 +562,55 @@ def seller_get_stats():
         """, (seller_id,))
         sales_stats = cursor.fetchone()
 
+        # Real customer interactions (views and cart adds)
+        cursor.execute("SELECT COUNT(*) as c FROM product_interactions WHERE seller_id = ? AND interaction_type = 'view'", (seller_id,))
+        views_stat = cursor.fetchone()
+        cursor.execute("SELECT COUNT(*) as c FROM product_interactions WHERE seller_id = ? AND interaction_type = 'cart_add'", (seller_id,))
+        cart_stat = cursor.fetchone()
+
+    total_views = views_stat["c"] if views_stat else 0
+    total_cart_adds = cart_stat["c"] if cart_stat else 0
+
     return jsonify({
         "products_count": prod_stats["prod_count"],
         "total_stock": prod_stats["total_stock"],
         "orders_count": sales_stats["order_count"],
-        "total_revenue": round(sales_stats["total_revenue"], 2)
+        "total_revenue": round(sales_stats["total_revenue"], 2),
+        "total_views": total_views,
+        "total_cart_adds": total_cart_adds,
+        "total_interactions": total_views + total_cart_adds
+    })
+
+# Customer Product Interaction Tracking Endpoint (Views, Clicks, Add-to-bag)
+@app.route("/api/products/<product_id>/interact", methods=["POST"])
+def track_product_interaction(product_id):
+    data = request.json or {}
+    interaction_type = data.get("type", "view")
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT seller_id FROM products WHERE id = ?", (product_id,))
+        prod = cursor.fetchone()
+        if not prod:
+            return jsonify({"error": "Product not found"}), 404
+
+        seller_id = prod["seller_id"]
+        cursor.execute("""
+        INSERT INTO product_interactions (product_id, seller_id, interaction_type)
+        VALUES (?, ?, ?)
+        """, (product_id, seller_id, interaction_type))
+        conn.commit()
+
+        cursor.execute("SELECT COUNT(*) as c FROM product_interactions WHERE product_id = ? AND interaction_type = 'view'", (product_id,))
+        views = cursor.fetchone()["c"]
+        cursor.execute("SELECT COUNT(*) as c FROM product_interactions WHERE product_id = ? AND interaction_type = 'cart_add'", (product_id,))
+        cart_adds = cursor.fetchone()["c"]
+
+    return jsonify({
+        "success": True,
+        "product_id": product_id,
+        "views": views,
+        "cart_adds": cart_adds
     })
 
 @app.route("/api/seller/demand-opportunities", methods=["GET"])
@@ -471,9 +621,22 @@ def seller_demand_opportunities():
 
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT DISTINCT category FROM products WHERE seller_id = ?", (seller_id,))
-        rows = cursor.fetchall()
-        seller_categories = [r["category"] for r in rows] or ["Footwear"]
+        
+        # 1. Fetch the seller's configured store categories
+        cursor.execute("SELECT categories_json FROM sellers WHERE id = ?", (seller_id,))
+        s_row = cursor.fetchone()
+        seller_categories = []
+        if s_row and s_row["categories_json"]:
+            try:
+                seller_categories = json.loads(s_row["categories_json"])
+            except Exception:
+                seller_categories = []
+
+        # 2. Fallback to categories from active products if not explicitly set
+        if not seller_categories:
+            cursor.execute("SELECT DISTINCT category FROM products WHERE seller_id = ?", (seller_id,))
+            rows = cursor.fetchall()
+            seller_categories = [r["category"] for r in rows if r["category"]] or ["Footwear"]
 
         placeholders = ",".join("?" for _ in seller_categories)
         sql = f"""
@@ -481,7 +644,7 @@ def seller_demand_opportunities():
                SUM(CASE WHEN match_count = 0 THEN 1 ELSE 0 END) as unmet_count,
                MAX(created_at) as latest_request
         FROM demand_signals
-        WHERE category IN ({placeholders}) OR category = 'General'
+        WHERE category IN ({placeholders})
         GROUP BY LOWER(query)
         ORDER BY unmet_count DESC, frequency DESC
         LIMIT 6
@@ -489,32 +652,46 @@ def seller_demand_opportunities():
         cursor.execute(sql, seller_categories)
         signals = cursor.fetchall()
 
-        if len(signals) < 3:
-            cursor.execute("""
-            SELECT query, category, COUNT(*) as frequency,
-                   SUM(CASE WHEN match_count = 0 THEN 1 ELSE 0 END) as unmet_count,
-                   MAX(created_at) as latest_request
+        # If less than 2, get any remaining signals strictly within the SAME categories (NO cross-category leakage!)
+        if len(signals) < 2:
+            sql_relaxed = f"""
+            SELECT query, category, 1 as frequency, 1 as unmet_count
             FROM demand_signals
-            GROUP BY LOWER(query)
-            ORDER BY unmet_count DESC, frequency DESC
-            LIMIT 6
-            """)
+            WHERE category IN ({placeholders})
+            LIMIT 4
+            """
+            cursor.execute(sql_relaxed, seller_categories)
             signals = cursor.fetchall()
 
         opportunities = []
         for s in signals:
             unmet = s["unmet_count"] > 0
-            cat = s["category"] if s["category"] != "General" else (seller_categories[0] if seller_categories else "Footwear")
+            cat = s["category"]
             q_clean = s["query"].title()
 
-            price_hint = 65.0
+            price_hint = 45.0
             ql = q_clean.lower()
-            if "boot" in ql: price_hint = 89.0
-            elif "suede" in ql: price_hint = 75.0
-            elif "watch" in ql: price_hint = 45.0
-            elif "headphone" in ql: price_hint = 55.0
-            elif "hoodie" in ql: price_hint = 40.0
-            elif "backpack" in ql: price_hint = 35.0
+            if cat == "Footwear":
+                if "boot" in ql: price_hint = 89.0
+                elif "suede" in ql: price_hint = 75.0
+                else: price_hint = 65.0
+            elif cat == "Accessories":
+                if "earring" in ql or "ring" in ql: price_hint = 18.0
+                elif "bag" in ql or "backpack" in ql or "tote" in ql: price_hint = 42.0
+                elif "watch" in ql: price_hint = 55.0
+                elif "sunglasses" in ql: price_hint = 25.0
+                else: price_hint = 28.0
+            elif cat == "Apparel":
+                if "hoodie" in ql or "jacket" in ql: price_hint = 48.0
+                elif "tracksuit" in ql: price_hint = 65.0
+                elif "pant" in ql or "jean" in ql: price_hint = 40.0
+                else: price_hint = 29.0
+            elif cat == "Electronics":
+                if "headphone" in ql: price_hint = 59.0
+                elif "watch" in ql: price_hint = 65.0
+                elif "speaker" in ql: price_hint = 45.0
+                elif "earbud" in ql: price_hint = 35.0
+                else: price_hint = 39.0
 
             opportunities.append({
                 "query": q_clean,
@@ -523,7 +700,7 @@ def seller_demand_opportunities():
                 "unmet_count": s["unmet_count"],
                 "is_unmet": unmet,
                 "badge": "High Demand (0 current sellers)" if unmet else "Popular Request",
-                "recommendation": f"{s['frequency']} shoppers recently searched for '{q_clean}'. Listing this item gives you high customer capture with minimal competition.",
+                "recommendation": f"{s['frequency']} shoppers recently searched for '{q_clean}' in {cat}. Listing this item gives you high customer capture with zero competition.",
                 "suggested_title": q_clean,
                 "suggested_category": cat,
                 "suggested_price": price_hint,

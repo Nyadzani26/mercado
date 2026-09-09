@@ -403,7 +403,7 @@ def execute_seller_advisor_chat(seller_id: str, seller_message: str, history: Op
     # Fetch merchant context and live demand signals from SQLite
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT store_name, business_type, location FROM sellers WHERE id = ?", (seller_id,))
+        cursor.execute("SELECT store_name, business_type, location, categories_json FROM sellers WHERE id = ?", (seller_id,))
         seller = cursor.fetchone()
         store_name = seller["store_name"] if seller else "Your Store"
         biz_type = seller["business_type"] if seller else "Independent Retailer"
@@ -412,35 +412,48 @@ def execute_seller_advisor_chat(seller_id: str, seller_message: str, history: Op
         cursor.execute("SELECT title, category, price, stock FROM products WHERE seller_id = ?", (seller_id,))
         seller_prods = [dict(r) for r in cursor.fetchall()]
 
-        # Categories
-        seller_cats = list(set(p["category"] for p in seller_prods)) or ["Footwear"]
+        # Configured Categories (strict store specialization)
+        seller_cats = []
+        if seller and seller["categories_json"]:
+            try:
+                seller_cats = json.loads(seller["categories_json"])
+            except Exception:
+                seller_cats = []
 
-        # Recent unmet and high demand signals
-        cursor.execute("""
+        if not seller_cats:
+            seller_cats = list(set(p["category"] for p in seller_prods if p.get("category"))) or ["Footwear"]
+
+        # Recent unmet and high demand signals STRICTLY for this seller's categories
+        placeholders = ",".join("?" for _ in seller_cats)
+        cursor.execute(f"""
         SELECT query, category, COUNT(*) as frequency, SUM(CASE WHEN match_count = 0 THEN 1 ELSE 0 END) as unmet_count
         FROM demand_signals
+        WHERE category IN ({placeholders})
         GROUP BY LOWER(query)
-        ORDER BY frequency DESC
+        ORDER BY unmet_count DESC, frequency DESC
         LIMIT 10
-        """)
+        """, seller_cats)
         demand_rows = [dict(r) for r in cursor.fetchall()]
 
     advisor_prompt = f"""You are the Mercado Studio Copilot, a high-value commercial retail advisor for independent African merchants on the Mercado platform.
 You are advising the merchant '{store_name}' ({biz_type}).
 
+STRICT STORE SPECIALIZATION & CATEGORIES:
+{', '.join(seller_cats)}
+
+CRITICAL REQUIREMENT:
+The merchant specializes strictly in {', '.join(seller_cats)}. You must NEVER recommend products outside these categories (for example, never recommend footwear or shoes to an accessories/jewelry vendor, and never recommend clothing to an electronics vendor). Every recommendation must be strictly relevant to {', '.join(seller_cats)}.
+
 CURRENT MERCHANT INVENTORY:
 {json.dumps(seller_prods, indent=2)}
 
-STORE ACTIVE CATEGORIES:
-{', '.join(seller_cats)}
-
-LIVE BUYER SEARCH DATA & UNMET DEMAND SIGNALS ON MERCADO:
+LIVE BUYER SEARCH DATA & UNMET DEMAND SIGNALS IN THEIR CATEGORIES ({', '.join(seller_cats)}):
 {json.dumps(demand_rows, indent=2)}
 
 YOUR ROLE:
-1. Explain what items shoppers are actively searching for that are currently missing or low in stock in their category.
-2. Recommend specific products to source and list to capture buyer demand with zero competition.
-3. Suggest optimal pricing and in-demand size/color variations.
+1. Explain what items shoppers are actively searching for in {', '.join(seller_cats)} that are missing or low competition on Mercado.
+2. Recommend specific products to source and list to capture buyer demand in their category with zero competition.
+3. Suggest optimal pricing and in-demand size/color variations for {', '.join(seller_cats)}.
 4. Keep advice crisp, professional, data-backed, and formatted with concise bullet points.
 """
 

@@ -110,6 +110,31 @@
           <option value="Ships within 3 business days">Ships within 3 business days</option>
         </select>
       </div>
+
+      <!-- Store Category Specialization -->
+      <div>
+        <label class="block font-semibold text-neutral-700 mb-1.5">What product categories do you sell? (Select all that apply)</label>
+        <div class="grid grid-cols-2 gap-2" id="regCategoriesList">
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-white cursor-pointer text-xs transition-colors">
+            <input type="checkbox" name="regCat" value="Footwear" class="rounded text-neutral-900 focus:ring-0" checked />
+            <span class="font-medium">👞 Footwear</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-white cursor-pointer text-xs transition-colors">
+            <input type="checkbox" name="regCat" value="Apparel" class="rounded text-neutral-900 focus:ring-0" />
+            <span class="font-medium">👕 Apparel & Clothing</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-white cursor-pointer text-xs transition-colors">
+            <input type="checkbox" name="regCat" value="Accessories" class="rounded text-neutral-900 focus:ring-0" />
+            <span class="font-medium">💍 Accessories & Bags</span>
+          </label>
+          <label class="flex items-center gap-2 p-2 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-white cursor-pointer text-xs transition-colors">
+            <input type="checkbox" name="regCat" value="Electronics" class="rounded text-neutral-900 focus:ring-0" />
+            <span class="font-medium">⚡ Electronics</span>
+          </label>
+        </div>
+        <p class="text-[10px] text-neutral-400 mt-1">Your Demand Radar & Copilot advice will strictly target these categories.</p>
+      </div>
+
       <div class="p-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-[11px] text-neutral-600 flex items-start gap-2">
         <span class="text-neutral-900 font-bold">🔒</span>
         <span>All merchant registrations undergo identity and business credibility verification by platform administrators before public store listing.</span>
@@ -156,22 +181,56 @@
     <div id="dashVerificationBanner"></div>
 
     <!-- Quick Metrics -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
         <span class="text-[11px] font-medium text-neutral-500">Live Listings</span>
-        <h3 id="statProdCount" class="text-2xl font-black text-neutral-950 mt-1">0</h3>
+        <h3 id="statProdCount" class="text-xl font-black text-neutral-950 mt-1">0</h3>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-neutral-200">
+      <div class="bg-white p-4 rounded-xl border border-neutral-200 shadow-2xs">
         <span class="text-[11px] font-medium text-neutral-500">Available Stock</span>
-        <h3 id="statStockCount" class="text-2xl font-black text-neutral-950 mt-1">0</h3>
+        <h3 id="statStockCount" class="text-xl font-black text-neutral-950 mt-1">0</h3>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-neutral-200">
-        <span class="text-[11px] font-medium text-neutral-500">Orders Received</span>
-        <h3 id="statOrderCount" class="text-2xl font-black text-neutral-950 mt-1">0</h3>
+      <div class="bg-white p-4 rounded-xl border border-blue-200 bg-blue-50/20 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-blue-700">Shopper Views</span>
+          <span class="text-[9px] text-blue-700 bg-blue-100/80 px-1.5 py-0.2 rounded font-bold">Live</span>
+        </div>
+        <h3 id="statViewsCount" class="text-xl font-black text-blue-950 mt-1">0</h3>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-neutral-200">
-        <span class="text-[11px] font-medium text-neutral-500">Net Sales ($ USD)</span>
-        <h3 id="statRevenue" class="text-2xl font-black text-emerald-700 mt-1">$0.00</h3>
+      <div class="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/20 shadow-2xs">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-emerald-700">Added to Bag</span>
+          <span class="text-[9px] text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded font-bold">Live</span>
+        </div>
+        <h3 id="statCartCount" class="text-xl font-black text-emerald-950 mt-1">0</h3>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-neutral-200 col-span-2 sm:col-span-1 shadow-2xs">
+        <span class="text-[11px] font-medium text-neutral-500">Confirmed Sales</span>
+        <h3 id="statRevenue" class="text-xl font-black text-emerald-700 mt-1">$0.00</h3>
+      </div>
+    </div>
+
+    <!-- Store Category Focus & Specialization -->
+    <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-xs space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-neutral-950 uppercase tracking-wide">Store Category Focus</h2>
+            <span class="bg-neutral-100 text-neutral-800 text-[10px] font-bold px-2 py-0.5 rounded-full">
+              Category Specialization
+            </span>
+          </div>
+          <p class="text-xs text-neutral-500 mt-0.5">
+            Click to choose what categories your store sells. The Market Demand Radar and Studio Copilot will strictly show insights for your chosen categories.
+          </p>
+        </div>
+        <div id="catUpdateNotification" class="hidden text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl shrink-0">
+          ✓ Category specialization saved!
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2" id="storeCategoryPills">
+        <!-- Interactive Category Pills rendered by JS -->
       </div>
     </div>
 
@@ -591,6 +650,7 @@
 
       registerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const checkedCats = Array.from(document.querySelectorAll('input[name="regCat"]:checked')).map(c => c.value);
         const payload = {
           store_name: document.getElementById('regStoreName').value,
           owner_name: document.getElementById('regOwnerName').value,
@@ -600,7 +660,8 @@
           business_type: document.getElementById('regBusinessType').value,
           phone_number: document.getElementById('regPhone').value,
           id_doc_number: document.getElementById('regIdDoc').value,
-          dispatch_time: document.getElementById('regDispatchTime').value
+          dispatch_time: document.getElementById('regDispatchTime').value,
+          categories: checkedCats.length > 0 ? checkedCats : ["Footwear"]
         };
 
         const res = await fetch('/api/seller/register', {
@@ -713,6 +774,14 @@
       document.getElementById('statStockCount').textContent = stats.total_stock;
       document.getElementById('statOrderCount').textContent = stats.orders_count;
       document.getElementById('statRevenue').textContent = `$${stats.total_revenue.toFixed(2)}`;
+      if (document.getElementById('statViewsCount')) {
+        document.getElementById('statViewsCount').textContent = stats.total_views || 0;
+      }
+      if (document.getElementById('statCartCount')) {
+        document.getElementById('statCartCount').textContent = stats.total_cart_adds || 0;
+      }
+
+      renderCategoryPills();
 
       const prodRes = await fetch('/api/seller/products');
       const products = await prodRes.json();
@@ -722,23 +791,45 @@
       if (products.length === 0) {
         invList.innerHTML = '<p class="text-xs text-neutral-400 py-8 text-center">No active listings yet. Add your first item using the studio form!</p>';
       } else {
-        invList.innerHTML = products.map(p => `
-          <div class="py-3 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <img src="${p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80'}" class="w-12 h-12 rounded-lg object-cover bg-neutral-100 flex-shrink-0" />
+        invList.innerHTML = products.map(p => {
+          const views = p.views_count || 0;
+          const cartAdds = p.cart_adds_count || 0;
+          const convRate = views > 0 ? Math.round((cartAdds / views) * 100) : 0;
+          return `
+          <div class="py-3.5 flex items-center justify-between gap-3 border-b border-neutral-100 last:border-b-0">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <img src="${p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80'}" class="w-14 h-14 rounded-xl object-cover bg-neutral-100 flex-shrink-0 border border-neutral-200" />
               <div class="min-w-0">
-                <h4 class="font-bold text-xs text-neutral-950 truncate">${p.title}</h4>
-                <div class="text-[10px] text-neutral-500">
-                  Sizes: ${p.sizes.join(', ') || 'Standard'} • Colors: ${p.colors.join(', ') || 'Standard'}
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h4 class="font-bold text-xs text-neutral-950 truncate">${escapeHtml(p.title)}</h4>
+                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 border border-neutral-200/60">
+                    ${escapeHtml(p.category)}
+                  </span>
                 </div>
-                <div class="font-bold text-neutral-900 mt-0.5">$${p.price.toFixed(2)} USD • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span></div>
+                <div class="text-[10px] text-neutral-500 mt-0.5">
+                  Sizes: ${escapeHtml(p.sizes.join(', ') || 'Standard')} • Colors: ${escapeHtml(p.colors.join(', ') || 'Standard')}
+                </div>
+                <div class="font-bold text-neutral-900 mt-0.5 text-xs">
+                  $${p.price.toFixed(2)} USD • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md" title="Live shopper views from marketplace">
+                    👁️ ${views} views
+                  </span>
+                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md" title="Shoppers who clicked Add to Bag">
+                    🛍️ ${cartAdds} in bag
+                  </span>
+                  <span class="text-[10px] text-neutral-400 font-medium">
+                    (${convRate}% intent)
+                  </span>
+                </div>
               </div>
             </div>
-            <button onclick="deleteProduct('${p.id}')" class="text-red-600 hover:text-red-800 text-[11px] font-semibold flex-shrink-0">
+            <button onclick="deleteProduct('${p.id}')" class="text-red-600 hover:text-red-800 text-[11px] font-semibold flex-shrink-0 px-2 py-1 rounded hover:bg-red-50 transition-colors">
               Delete
             </button>
           </div>
-        `).join('');
+        `;}).join('');
       }
 
       const orderRes = await fetch('/api/seller/orders');
@@ -820,6 +911,83 @@
       if (!confirm("Are you sure you want to delete this listing?")) return;
       await fetch(`/api/seller/products/${productId}`, { method: 'DELETE' });
       await refreshDashboard();
+    }
+
+    // 4b. Category Specialization Manager
+    const AVAILABLE_CATEGORIES = [
+      { name: "Footwear", icon: "👞", desc: "Shoes & Sneakers" },
+      { name: "Apparel", icon: "👕", desc: "Clothing & Streetwear" },
+      { name: "Accessories", icon: "💍", desc: "Bags, Jewelry & Eyewear" },
+      { name: "Electronics", icon: "⚡", desc: "Audio & Tech Gadgets" }
+    ];
+
+    function renderCategoryPills() {
+      const container = document.getElementById('storeCategoryPills');
+      if (!container || !currentSeller) return;
+
+      const activeCats = currentSeller.categories || ["Footwear"];
+
+      container.innerHTML = AVAILABLE_CATEGORIES.map(c => {
+        const isSelected = activeCats.includes(c.name);
+        return `
+          <button 
+            type="button" 
+            onclick="toggleStoreCategory('${c.name}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border transition-all ${
+              isSelected 
+                ? 'bg-neutral-950 text-white border-neutral-950 shadow-xs' 
+                : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-600 border-neutral-200'
+            }"
+          >
+            <span>${c.icon}</span>
+            <span>${c.name}</span>
+            <span class="text-[10px] ${isSelected ? 'text-neutral-300' : 'text-neutral-400'} font-normal">
+              ${isSelected ? '✓ Active' : '+ Add'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function toggleStoreCategory(categoryName) {
+      if (!currentSeller) return;
+      let activeCats = [...(currentSeller.categories || ["Footwear"])];
+      if (activeCats.includes(categoryName)) {
+        if (activeCats.length === 1) {
+          alert("Your store must specialize in at least one category.");
+          return;
+        }
+        activeCats = activeCats.filter(c => c !== categoryName);
+      } else {
+        activeCats.push(categoryName);
+      }
+
+      try {
+        const res = await fetch('/api/seller/categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ categories: activeCats })
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentSeller.categories = data.categories;
+          renderCategoryPills();
+          
+          const notif = document.getElementById('catUpdateNotification');
+          if (notif) {
+            notif.textContent = `✓ Specialization updated to ${data.categories.join(', ')}!`;
+            notif.classList.remove('hidden');
+            setTimeout(() => notif.classList.add('hidden'), 3500);
+          }
+
+          // Reload demand radar immediately to strictly filter by newly chosen categories
+          await loadDemandOpportunities();
+        } else {
+          alert(data.error || "Failed to update store category");
+        }
+      } catch (err) {
+        console.error('Error updating category:', err);
+      }
     }
 
     // 5. Market Demand Radar & Quick Stock

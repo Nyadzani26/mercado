@@ -204,6 +204,13 @@ function renderProductGrid() {
 // 3. Open Product Modal & Interactive Nike-Style Configurator
 async function openProductModal(productId) {
   try {
+    // Record real-time customer view interaction
+    fetch(`/api/products/${productId}/interact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'view' })
+    }).catch(() => {});
+
     const res = await fetch(`/api/products/${productId}`);
     const p = await res.json();
     currentModalProduct = p;
@@ -318,6 +325,13 @@ function renderReviews(reviews = [], avgRating = null, count = 0) {
 // 4. Cart State Management
 function addToCartFromModal() {
   if (!currentModalProduct) return;
+
+  // Record real-time customer cart_add interaction
+  fetch(`/api/products/${currentModalProduct.id}/interact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'cart_add' })
+  }).catch(() => {});
 
   const itemKey = `${currentModalProduct.id}-${selectedSize}-${selectedColor}`;
   const existing = cart.find(i => i.itemKey === itemKey);
