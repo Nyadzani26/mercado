@@ -406,6 +406,18 @@
     </div>
   </div>
 
+  <!-- Floating Studio Copilot Launcher -->
+  <button id="floatingAdvisorLauncher" class="hidden fixed bottom-6 right-6 z-40 bg-neutral-950 hover:bg-neutral-800 text-white p-3 sm:px-4 sm:py-3 rounded-full shadow-2xl flex items-center gap-2.5 border border-neutral-800 hover:scale-105 active:scale-95 transition-all duration-200 group">
+    <div class="relative flex items-center justify-center">
+      <span class="w-5 h-5 text-amber-400 font-black flex items-center justify-center text-sm">M</span>
+      <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-neutral-950 animate-pulse"></span>
+    </div>
+    <div class="hidden sm:flex flex-col text-left">
+      <span class="text-xs font-bold tracking-tight leading-tight">Studio Copilot</span>
+      <span class="text-[10px] text-neutral-400 font-medium">Demand & Restock AI</span>
+    </div>
+  </button>
+
   <script>
     // PALETTE PRESETS
     const PRESET_COLORS = [
@@ -639,6 +651,7 @@
         document.getElementById('authContainer').classList.add('hidden');
         document.getElementById('dashboardContainer').classList.remove('hidden');
         document.getElementById('logoutBtn').classList.remove('hidden');
+        document.getElementById('floatingAdvisorLauncher')?.classList.remove('hidden');
 
         document.getElementById('dashStoreName').textContent = currentSeller.store_name;
         document.getElementById('dashStoreMeta').textContent = `Owner: ${currentSeller.owner_name} • Location: ${currentSeller.location} • Email: ${currentSeller.email} • Type: ${currentSeller.business_type || 'Independent Retailer'}`;
@@ -689,6 +702,7 @@
         document.getElementById('authContainer').classList.remove('hidden');
         document.getElementById('dashboardContainer').classList.add('hidden');
         document.getElementById('logoutBtn').classList.add('hidden');
+        document.getElementById('floatingAdvisorLauncher')?.classList.add('hidden');
       }
     }
 
@@ -809,27 +823,42 @@
     }
 
     // 5. Market Demand Radar & Quick Stock
+    let currentOpportunities = [];
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
     async function loadDemandOpportunities() {
       const grid = document.getElementById('demandOpportunitiesGrid');
       if (!grid) return;
       try {
         const res = await fetch('/api/seller/demand-opportunities');
-        if (!res.ok) return;
+        if (!res.ok) {
+          grid.innerHTML = '<p class="text-xs text-neutral-400 py-4 col-span-3 text-center">Unable to load buyer demand data at this time.</p>';
+          return;
+        }
         const data = await res.json();
-        const opps = data.opportunities || [];
+        currentOpportunities = data.opportunities || [];
 
-        if (opps.length === 0) {
+        if (currentOpportunities.length === 0) {
           grid.innerHTML = '<p class="text-xs text-neutral-400 py-4 col-span-3 text-center">No unmet search requests right now. Your catalog is well aligned with customer demand!</p>';
           return;
         }
 
-        grid.innerHTML = opps.map(o => `
+        grid.innerHTML = currentOpportunities.map((o, idx) => `
           <div class="p-3.5 bg-neutral-50 rounded-xl border border-neutral-200 hover:border-neutral-400 transition-all flex flex-col justify-between space-y-2.5">
             <div>
               <div class="flex items-center justify-between gap-1">
                 <span class="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">${escapeHtml(o.category)}</span>
                 <span class="text-[9px] font-bold ${o.is_unmet ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-neutral-200 text-neutral-800'} px-2 py-0.5 rounded-full">
-                  ${o.badge}
+                  ${escapeHtml(o.badge)}
                 </span>
               </div>
               <h4 class="font-extrabold text-sm text-neutral-950 mt-1">${escapeHtml(o.query)}</h4>
@@ -839,9 +868,10 @@
             </div>
 
             <div class="pt-2 border-t border-neutral-200/60 flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-neutral-900">Est. ~$${o.suggested_price.toFixed(2)}</span>
+              <span class="text-[11px] font-bold text-neutral-900">Est. ~$${(o.suggested_price || 50).toFixed(2)}</span>
               <button 
-                onclick="quickStockItem('${escapeAttr(o.suggested_title)}', '${escapeAttr(o.suggested_category)}', ${o.suggested_price}, '${escapeAttr(o.suggested_description)}')"
+                type="button"
+                onclick="quickStockItem(${idx})"
                 class="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-[10px] py-1.5 px-3 rounded-lg transition-transform active:scale-95"
               >
                 Quick Stock This →
@@ -851,26 +881,32 @@
         `).join('');
       } catch (err) {
         console.error('Demand opps error:', err);
+        grid.innerHTML = '<p class="text-xs text-neutral-400 py-4 col-span-3 text-center">Unable to load buyer demand data at this time.</p>';
       }
     }
 
-    function quickStockItem(title, category, price, desc) {
-      document.getElementById('pTitle').value = title;
-      document.getElementById('pCategory').value = category;
-      document.getElementById('pPrice').value = price;
-      document.getElementById('pDesc').value = desc;
+    function quickStockItem(idx) {
+      const o = currentOpportunities[idx];
+      if (!o) return;
+
+      const titleInput = document.getElementById('pTitle');
+      const catInput = document.getElementById('pCategory');
+      const priceInput = document.getElementById('pPrice');
+      const descInput = document.getElementById('pDesc');
+
+      if (titleInput) titleInput.value = o.suggested_title || o.query || '';
+      if (catInput) catInput.value = o.suggested_category || o.category || 'Footwear';
+      if (priceInput) priceInput.value = o.suggested_price || 50;
+      if (descInput) descInput.value = o.suggested_description || o.recommendation || '';
 
       const form = document.getElementById('addProductForm');
-      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      form.classList.add('ring-2', 'ring-amber-400', 'ring-offset-2');
-      setTimeout(() => {
-        form.classList.remove('ring-2', 'ring-amber-400', 'ring-offset-2');
-      }, 1500);
-    }
-
-    function escapeAttr(str) {
-      if (!str) return '';
-      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      if (form) {
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        form.classList.add('ring-2', 'ring-amber-400', 'ring-offset-2');
+        setTimeout(() => {
+          form.classList.remove('ring-2', 'ring-amber-400', 'ring-offset-2');
+        }, 1500);
+      }
     }
 
     // 6. Studio Copilot (Merchant AI Advisor)
@@ -879,43 +915,52 @@
     function setupAdvisor() {
       const modal = document.getElementById('advisorModalBackdrop');
       const openBtn = document.getElementById('openAdvisorBtn');
+      const floatingBtn = document.getElementById('floatingAdvisorLauncher');
       const closeBtn = document.getElementById('closeAdvisorBtn');
       const form = document.getElementById('advisorForm');
       const input = document.getElementById('advisorInput');
 
-      if (openBtn) {
-        openBtn.addEventListener('click', () => {
-          modal.classList.remove('hidden');
-          input.focus();
-        });
-      }
+      const openModal = () => {
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        if (input) input.focus();
+      };
+
+      if (openBtn) openBtn.addEventListener('click', openModal);
+      if (floatingBtn) floatingBtn.addEventListener('click', openModal);
 
       if (closeBtn) {
         closeBtn.addEventListener('click', () => {
-          modal.classList.add('hidden');
+          if (modal) modal.classList.add('hidden');
         });
       }
 
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.classList.add('hidden');
-      });
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.add('hidden');
+        });
+      }
 
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const text = input.value.trim();
-        if (!text) return;
-        input.value = '';
-        await sendAdvisorMessage(text);
-      });
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const text = input.value.trim();
+          if (!text) return;
+          input.value = '';
+          await sendAdvisorMessage(text);
+        });
+      }
     }
 
     async function sendAdvisorPrompt(text) {
-      document.getElementById('advisorInput').value = text;
+      const input = document.getElementById('advisorInput');
+      if (input) input.value = text;
       await sendAdvisorMessage(text);
     }
 
     async function sendAdvisorMessage(text) {
       const messagesBox = document.getElementById('advisorMessages');
+      if (!messagesBox) return;
       
       const userMsgDiv = document.createElement('div');
       userMsgDiv.className = 'flex justify-end';
@@ -960,7 +1005,16 @@
 
       } catch (err) {
         typingDiv.remove();
-        console.error(err);
+        console.error('Advisor error:', err);
+        const errDiv = document.createElement('div');
+        errDiv.className = 'flex flex-col gap-1 max-w-[95%]';
+        errDiv.innerHTML = `
+          <div class="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-2xl leading-relaxed text-xs">
+            Unable to connect to Studio Copilot right now. Please try again.
+          </div>
+        `;
+        messagesBox.appendChild(errDiv);
+        messagesBox.scrollTop = messagesBox.scrollHeight;
       }
     }
   </script>
