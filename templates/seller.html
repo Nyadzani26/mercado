@@ -172,9 +172,14 @@
         </div>
         <p id="dashStoreMeta" class="text-xs text-neutral-500 mt-1">Owner: — • Location: —</p>
       </div>
-      <a id="publicStorefrontLink" href="#" target="_blank" class="text-xs font-semibold text-neutral-800 hover:text-neutral-950 border border-neutral-200 bg-neutral-50 hover:bg-white py-2 px-3 rounded-lg text-center transition-colors">
-        View Public Storefront ↗
-      </a>
+      <div class="flex items-center gap-2">
+        <a id="publicStorefrontLink" href="#" target="_blank" class="text-xs font-semibold text-neutral-800 hover:text-neutral-950 border border-neutral-200 bg-neutral-50 hover:bg-white py-2 px-3 rounded-lg text-center transition-colors">
+          View Public Storefront ↗
+        </a>
+        <button onclick="refreshDashboard()" id="refreshBtn" class="text-xs font-semibold text-blue-800 hover:text-blue-950 border border-blue-200 bg-blue-50 hover:bg-blue-100 py-2 px-3 rounded-lg transition-colors flex items-center gap-1.5" title="Refresh live shopper data">
+          ↻ Refresh
+        </button>
+      </div>
     </div>
 
     <!-- Verification Alert Banner -->
@@ -506,6 +511,13 @@
       setupAdvisor();
       await checkAuth();
       setupPublishForm();
+
+      // Auto-refresh live shopper data every 4 seconds when authenticated
+      setInterval(async () => {
+        if (currentSeller) {
+          await refreshDashboard();
+        }
+      }, 4000);
     });
 
     // 1. Color Swatches Generator
