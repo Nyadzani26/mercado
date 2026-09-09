@@ -509,13 +509,22 @@
       setupSizePresets();
       setupAuthTabs();
       setupAdvisor();
-      await checkAuth();
       setupPublishForm();
+
+      try {
+        await checkAuth();
+      } catch (err) {
+        console.error('Initial checkAuth error:', err);
+      }
 
       // Auto-refresh live shopper data every 4 seconds when authenticated
       setInterval(async () => {
         if (currentSeller) {
-          await refreshDashboard();
+          try {
+            await refreshDashboard();
+          } catch (e) {
+            console.warn('Background dashboard refresh error:', e);
+          }
         }
       }, 4000);
     });
@@ -780,148 +789,211 @@
     }
 
     async function refreshDashboard() {
-      const statsRes = await fetch('/api/seller/stats');
-      const stats = await statsRes.json();
-      document.getElementById('statProdCount').textContent = stats.products_count;
-      document.getElementById('statStockCount').textContent = stats.total_stock;
-      document.getElementById('statOrderCount').textContent = stats.orders_count;
-      document.getElementById('statRevenue').textContent = `$${stats.total_revenue.toFixed(2)}`;
-      if (document.getElementById('statViewsCount')) {
-        document.getElementById('statViewsCount').textContent = stats.total_views || 0;
-      }
-      if (document.getElementById('statCartCount')) {
-        document.getElementById('statCartCount').textContent = stats.total_cart_adds || 0;
-      }
+      const sidParam = currentSeller?.id ? `?seller_id=${encodeURIComponent(currentSeller.id)}` : '';
+
+      try {
+        const statsRes = await fetch(`/api/seller/stats${sidParam}`);
+        const stats = await statsRes.json();
+        if (document.getElementById('statProdCount')) {
+          document.getElementById('statProdCount').textContent = stats.products_count ?? 0;
+        }
+        if (document.getElementById('statStockCount')) {
+          document.getElementById('statStockCount').textContent = stats.total_stock ?? 0;
+        }
+        if (document.getElementById('statRevenue')) {
+          document.getElementById('statRevenue').textContent = `$${(stats.total_revenue || 0).toFixed(2)}`;
+        }
+        if (document.getElementById('statViewsCount')) {
+          document.getElementById('statViewsCount').textContent = stats.total_views || 0;
+        }
+        if (document.getElementById('statCartCount')) {
+          document.getElementById('statCartCount').textContent = stats.total_cart_adds || 0;
+        }
+      } catch(e) { console.warn('Stats refresh error:', e); }
 
       renderCategoryPills();
 
-      const prodRes = await fetch('/api/seller/products');
-      const products = await prodRes.json();
-      document.getElementById('inventoryBadgeCount').textContent = `${products.length} products`;
-      const invList = document.getElementById('inventoryItemsList');
+      try {
+        const prodRes = await fetch(`/api/seller/products${sidParam}`);
+        const products = await prodRes.json();
+        const badge = document.getElementById('inventoryBadgeCount');
+        if (badge) badge.textContent = `${products.length} products`;
+        const invList = document.getElementById('inventoryItemsList');
 
-      if (products.length === 0) {
-        invList.innerHTML = '<p class="text-xs text-neutral-400 py-8 text-center">No active listings yet. Add your first item using the studio form!</p>';
-      } else {
-        invList.innerHTML = products.map(p => {
-          const views = p.views_count || 0;
-          const cartAdds = p.cart_adds_count || 0;
-          const convRate = views > 0 ? Math.round((cartAdds / views) * 100) : 0;
-          return `
-          <div class="py-3.5 flex items-center justify-between gap-3 border-b border-neutral-100 last:border-b-0">
-            <div class="flex items-center gap-3.5 min-w-0">
-              <img src="${p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80'}" class="w-14 h-14 rounded-xl object-cover bg-neutral-100 flex-shrink-0 border border-neutral-200" />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <h4 class="font-bold text-xs text-neutral-950 truncate">${escapeHtml(p.title)}</h4>
-                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 border border-neutral-200/60">
-                    ${escapeHtml(p.category)}
-                  </span>
+        if (invList) {
+          if (products.length === 0) {
+            invList.innerHTML = '<p class="text-xs text-neutral-400 py-8 text-center">No active listings yet. Add your first item using the studio form!</p>';
+          } else {
+            invList.innerHTML = products.map(p => {
+              const views = p.views_count || 0;
+              const cartAdds = p.cart_adds_count || 0;
+              const convRate = views > 0 ? Math.round((cartAdds / views) * 100) : 0;
+              return `
+              <div class="py-3.5 flex items-center justify-between gap-3 border-b border-neutral-100 last:border-b-0">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <img src="${p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80'}" class="w-14 h-14 rounded-xl object-cover bg-neutral-100 flex-shrink-0 border border-neutral-200" />
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <h4 class="font-bold text-xs text-neutral-950 truncate">${escapeHtml(p.title)}</h4>
+                      <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-600 border border-neutral-200/60">
+                        ${escapeHtml(p.category)}
+                      </span>
+                    </div>
+                    <div class="text-[10px] text-neutral-500 mt-0.5">
+                      Sizes: ${escapeHtml((p.sizes || []).join(', ') || 'Standard')} • Colors: ${escapeHtml((p.colors || []).join(', ') || 'Standard')}
+                    </div>
+                    <div class="font-bold text-neutral-900 mt-0.5 text-xs">
+                      $${p.price.toFixed(2)} USD • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md" title="Live shopper views from marketplace">
+                        👁️ ${views} views
+                      </span>
+                      <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md" title="Shoppers who clicked Add to Bag">
+                        🛍️ ${cartAdds} in bag
+                      </span>
+                      <span class="text-[10px] text-neutral-400 font-medium">
+                        (${convRate}% intent)
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div class="text-[10px] text-neutral-500 mt-0.5">
-                  Sizes: ${escapeHtml(p.sizes.join(', ') || 'Standard')} • Colors: ${escapeHtml(p.colors.join(', ') || 'Standard')}
+                <button onclick="deleteProduct('${p.id}')" class="text-red-600 hover:text-red-800 text-[11px] font-semibold flex-shrink-0 px-2 py-1 rounded hover:bg-red-50 transition-colors">
+                  Delete
+                </button>
+              </div>
+            `;}).join('');
+          }
+        }
+      } catch(e) { console.warn('Products refresh error:', e); }
+
+      try {
+        const orderRes = await fetch(`/api/seller/orders${sidParam}`);
+        const orders = await orderRes.json();
+        const ordersBadge = document.getElementById('ordersBadgeCount');
+        if (ordersBadge) ordersBadge.textContent = `${orders.length} orders`;
+        const ordersBox = document.getElementById('sellerOrdersList');
+
+        if (ordersBox) {
+          if (orders.length === 0) {
+            ordersBox.innerHTML = '<p class="text-xs text-neutral-400 py-8 text-center">No customer transactions received yet.</p>';
+          } else {
+            ordersBox.innerHTML = orders.map(o => `
+              <div class="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs space-y-1">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-neutral-900 font-mono">${o.order_id}</span>
+                  <span class="font-bold text-emerald-800">$${(o.price * o.qty).toFixed(2)}</span>
                 </div>
-                <div class="font-bold text-neutral-900 mt-0.5 text-xs">
-                  $${p.price.toFixed(2)} USD • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span>
+                <div>
+                  <strong>Item:</strong> ${o.title} (Size: ${o.size || 'N/A'}, Color: ${o.color || 'N/A'}) x${o.qty}
                 </div>
-                <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md" title="Live shopper views from marketplace">
-                    👁️ ${views} views
-                  </span>
-                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md" title="Shoppers who clicked Add to Bag">
-                    🛍️ ${cartAdds} in bag
-                  </span>
-                  <span class="text-[10px] text-neutral-400 font-medium">
-                    (${convRate}% intent)
-                  </span>
+                <div class="text-neutral-500 text-[11px]">
+                  <strong>Customer:</strong> ${o.customer_name} • ${o.customer_phone || o.customer_email}
+                </div>
+                <div class="text-[10px] text-neutral-400">
+                  Address: ${o.delivery_address} • Method: ${o.payment_method}
                 </div>
               </div>
-            </div>
-            <button onclick="deleteProduct('${p.id}')" class="text-red-600 hover:text-red-800 text-[11px] font-semibold flex-shrink-0 px-2 py-1 rounded hover:bg-red-50 transition-colors">
-              Delete
-            </button>
-          </div>
-        `;}).join('');
-      }
-
-      const orderRes = await fetch('/api/seller/orders');
-      const orders = await orderRes.json();
-      document.getElementById('ordersBadgeCount').textContent = `${orders.length} orders`;
-      const ordersBox = document.getElementById('sellerOrdersList');
-
-      if (orders.length === 0) {
-        ordersBox.innerHTML = '<p class="text-xs text-neutral-400 py-8 text-center">No customer transactions received yet.</p>';
-      } else {
-        ordersBox.innerHTML = orders.map(o => `
-          <div class="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs space-y-1">
-            <div class="flex justify-between items-center">
-              <span class="font-bold text-neutral-900 font-mono">${o.order_id}</span>
-              <span class="font-bold text-emerald-800">$${(o.price * o.qty).toFixed(2)}</span>
-            </div>
-            <div>
-              <strong>Item:</strong> ${o.title} (Size: ${o.size || 'N/A'}, Color: ${o.color || 'N/A'}) x${o.qty}
-            </div>
-            <div class="text-neutral-500 text-[11px]">
-              <strong>Customer:</strong> ${o.customer_name} • ${o.customer_phone || o.customer_email}
-            </div>
-            <div class="text-[10px] text-neutral-400">
-              Address: ${o.delivery_address} • Method: ${o.payment_method}
-            </div>
-          </div>
-        `).join('');
-      }
+            `).join('');
+          }
+        }
+      } catch(e) { console.warn('Orders refresh error:', e); }
 
       await loadDemandOpportunities();
     }
 
     function setupPublishForm() {
-      document.getElementById('addProductForm').addEventListener('submit', async (e) => {
+      const form = document.getElementById('addProductForm');
+      if (!form) return;
+
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const imgUrl = document.getElementById('uploadedImageUrl').value;
+        const categoryVal = document.getElementById('pCategory')?.value || 'Footwear';
+        let imgUrl = document.getElementById('uploadedImageUrl')?.value;
+
+        // Fallback default image if no custom image was uploaded yet
         if (!imgUrl) {
-          alert("Please upload a product photo from your device first.");
-          return;
+          const categoryDefaults = {
+            'Footwear': 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80',
+            'Apparel': 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800&q=80',
+            'Electronics': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
+            'Accessories': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
+          };
+          imgUrl = categoryDefaults[categoryVal] || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80';
+        }
+
+        let sizesToSend = [...selectedSizes];
+        if (sizesToSend.length === 0) {
+          if (categoryVal === 'Footwear') sizesToSend = ['UK 7', 'UK 8', 'UK 9', 'UK 10'];
+          else if (categoryVal === 'Apparel') sizesToSend = ['S', 'M', 'L', 'XL'];
+          else sizesToSend = ['Standard'];
+        }
+
+        let colorsToSend = [...selectedColors];
+        if (colorsToSend.length === 0) {
+          colorsToSend = ['Black', 'White'];
         }
 
         const payload = {
-          title: document.getElementById('pTitle').value,
-          price: parseFloat(document.getElementById('pPrice').value),
-          stock: parseInt(document.getElementById('pStock').value),
-          category: document.getElementById('pCategory').value,
-          sizes: selectedSizes,
-          colors: selectedColors,
+          seller_id: currentSeller ? currentSeller.id : null,
+          title: document.getElementById('pTitle')?.value || '',
+          price: parseFloat(document.getElementById('pPrice')?.value || 0),
+          stock: parseInt(document.getElementById('pStock')?.value || 20),
+          category: categoryVal,
+          sizes: sizesToSend,
+          colors: colorsToSend,
           image_url: imgUrl,
-          description: document.getElementById('pDesc').value
+          description: document.getElementById('pDesc')?.value || ''
         };
 
-        const res = await fetch('/api/seller/products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
+        const publishBtn = document.getElementById('publishBtn');
+        const originalText = publishBtn ? publishBtn.textContent : '';
+        if (publishBtn) {
+          publishBtn.disabled = true;
+          publishBtn.textContent = 'Publishing listing...';
+        }
 
-        const data = await res.json();
-        if (data.success) {
-          alert("Product successfully published live to the marketplace!");
-          document.getElementById('addProductForm').reset();
-          selectedSizes = [];
-          selectedColors = [];
-          renderSizeChips();
-          document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active', 'border-neutral-950', 'bg-neutral-100'));
-          document.getElementById('dropzoneEmptyState').classList.remove('hidden');
-          document.getElementById('dropzonePreviewState').classList.add('hidden');
-          document.getElementById('uploadedImageUrl').value = '';
-          await refreshDashboard();
-        } else {
-          alert(data.error || "Failed to publish product");
+        try {
+          const res = await fetch('/api/seller/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json();
+          if (res.ok && data.success) {
+            alert("✓ Product successfully published live to the marketplace!");
+            form.reset();
+            selectedSizes = [];
+            selectedColors = [];
+            renderSizeChips();
+            document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active', 'border-neutral-950', 'bg-neutral-100'));
+            document.getElementById('dropzoneEmptyState')?.classList.remove('hidden');
+            document.getElementById('dropzonePreviewState')?.classList.add('hidden');
+            if (document.getElementById('uploadedImageUrl')) {
+              document.getElementById('uploadedImageUrl').value = '';
+            }
+            await refreshDashboard();
+          } else {
+            alert(data.error || "Failed to publish product. Please check your inputs.");
+          }
+        } catch (err) {
+          console.error("Publish error:", err);
+          alert("Connection error publishing product. Please try again.");
+        } finally {
+          if (publishBtn) {
+            publishBtn.disabled = false;
+            publishBtn.textContent = originalText || 'Publish Live to Marketplace';
+          }
         }
       });
     }
 
     async function deleteProduct(productId) {
       if (!confirm("Are you sure you want to delete this listing?")) return;
-      await fetch(`/api/seller/products/${productId}`, { method: 'DELETE' });
+      const sidParam = currentSeller?.id ? `?seller_id=${encodeURIComponent(currentSeller.id)}` : '';
+      await fetch(`/api/seller/products/${productId}${sidParam}`, { method: 'DELETE' });
       await refreshDashboard();
     }
 

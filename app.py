@@ -424,11 +424,11 @@ def seller_me():
 
 @app.route("/api/seller/categories", methods=["POST"])
 def seller_update_categories():
-    seller_id = session.get("seller_id")
+    data = request.json or {}
+    seller_id = session.get("seller_id") or data.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
-    data = request.json or {}
     categories = data.get("categories", [])
     valid_categories = ["Footwear", "Apparel", "Electronics", "Accessories"]
     clean_cats = [c for c in categories if c in valid_categories] if isinstance(categories, list) else []
@@ -453,7 +453,7 @@ def seller_logout():
 
 @app.route("/api/seller/products", methods=["GET"])
 def seller_get_products():
-    seller_id = session.get("seller_id")
+    seller_id = session.get("seller_id") or request.args.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -482,17 +482,23 @@ def seller_get_products():
 
 @app.route("/api/seller/products", methods=["POST"])
 def seller_add_product():
-    seller_id = session.get("seller_id")
+    data = request.json or {}
+    seller_id = session.get("seller_id") or data.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized. Please login first."}), 401
 
-    data = request.json or {}
     title = data.get("title", "").strip()
-    price = float(data.get("price", 0))
+    try:
+        price = float(data.get("price", 0))
+    except (ValueError, TypeError):
+        price = 0.0
+    try:
+        stock = int(data.get("stock", 0))
+    except (ValueError, TypeError):
+        stock = 0
     category = data.get("category", "General").strip()
     image_url = data.get("image_url", "").strip()
     description = data.get("description", "").strip()
-    stock = int(data.get("stock", 0))
 
     sizes = data.get("sizes", [])
     colors = data.get("colors", [])
@@ -514,7 +520,7 @@ def seller_add_product():
 
 @app.route("/api/seller/products/<product_id>", methods=["DELETE"])
 def seller_delete_product(product_id):
-    seller_id = session.get("seller_id")
+    seller_id = session.get("seller_id") or request.args.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -527,15 +533,16 @@ def seller_delete_product(product_id):
 
 @app.route("/api/seller/orders", methods=["GET"])
 def seller_get_orders():
-    seller_id = session.get("seller_id")
+    seller_id = session.get("seller_id") or request.args.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("""
-        SELECT oi.*, o.customer_name, o.customer_email, o.customer_phone, o.delivery_address, o.payment_method, o.status, o.created_at as order_date
+        SELECT oi.*, p.title, p.category, p.image_url, o.customer_name, o.customer_email, o.customer_phone, o.delivery_address, o.payment_method
         FROM order_items oi
+        JOIN products p ON oi.product_id = p.id
         JOIN orders o ON oi.order_id = o.id
         WHERE oi.seller_id = ?
         ORDER BY o.created_at DESC
@@ -546,7 +553,7 @@ def seller_get_orders():
 
 @app.route("/api/seller/stats", methods=["GET"])
 def seller_get_stats():
-    seller_id = session.get("seller_id")
+    seller_id = session.get("seller_id") or request.args.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
@@ -615,7 +622,7 @@ def track_product_interaction(product_id):
 
 @app.route("/api/seller/demand-opportunities", methods=["GET"])
 def seller_demand_opportunities():
-    seller_id = session.get("seller_id")
+    seller_id = session.get("seller_id") or request.args.get("seller_id")
     if not seller_id:
         return jsonify({"error": "Unauthorized"}), 401
 
