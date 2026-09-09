@@ -408,9 +408,23 @@ def execute_seller_advisor_chat(seller_id: str, seller_message: str, history: Op
         store_name = seller["store_name"] if seller else "Your Store"
         biz_type = seller["business_type"] if seller else "Independent Retailer"
 
-        # Active products
-        cursor.execute("SELECT title, category, price, stock FROM products WHERE seller_id = ?", (seller_id,))
+        # Active products with real interaction metrics from SQLite
+        cursor.execute("""
+        SELECT p.id, p.title, p.category, p.price, p.stock,
+               COALESCE(SUM(CASE WHEN pi.interaction_type = 'view' THEN 1 ELSE 0 END), 0) as views_count,
+               COALESCE(SUM(CASE WHEN pi.interaction_type = 'cart_add' THEN 1 ELSE 0 END), 0) as cart_adds_count,
+               (SELECT COUNT(*) FROM order_items oi WHERE oi.product_id = p.id) as orders_count
+        FROM products p
+        LEFT JOIN product_interactions pi ON p.id = pi.product_id
+        WHERE p.seller_id = ?
+        GROUP BY p.id
+        ORDER BY views_count DESC
+        """, (seller_id,))
         seller_prods = [dict(r) for r in cursor.fetchall()]
+
+        total_views = sum(p["views_count"] for p in seller_prods)
+        total_cart_adds = sum(p["cart_adds_count"] for p in seller_prods)
+        total_orders = sum(p["orders_count"] for p in seller_prods)
 
         # Configured Categories (strict store specialization)
         seller_cats = []
@@ -431,30 +445,36 @@ def execute_seller_advisor_chat(seller_id: str, seller_message: str, history: Op
         WHERE category IN ({placeholders})
         GROUP BY LOWER(query)
         ORDER BY unmet_count DESC, frequency DESC
-        LIMIT 10
+        LIMIT 6
         """, seller_cats)
         demand_rows = [dict(r) for r in cursor.fetchall()]
+        clean_demands = [f"{r['query']} ({r['frequency']} searches)" for r in demand_rows[:4]]
 
-    advisor_prompt = f"""You are the Mercado Studio Copilot, a high-value commercial retail advisor for independent African merchants on the Mercado platform.
-You are advising the merchant '{store_name}' ({biz_type}).
+    advisor_prompt = f"""You are the Mercado Studio Copilot, a direct and honest retail advisor for the merchant '{store_name}' ({biz_type}).
 
-STRICT STORE SPECIALIZATION & CATEGORIES:
-{', '.join(seller_cats)}
+MANDATORY BEHAVIOR RULES:
+1. KEEP IT SHORT: Answer in 2 to 4 sentences maximum (or at most 2-3 concise bullet points). NEVER write essays, lengthy reports, or walls of text. Get straight to the point.
+2. BE 100% HONEST ABOUT STORE DATA:
+   - Store total views: {total_views}
+   - Items added to bag: {total_cart_adds}
+   - Completed orders: {total_orders}
+   - If views, bag adds, or orders are 0, say so directly and plainly (e.g., "You currently have 0 customer views or orders on your listings."). NEVER lie, fabricate data, or pretend there are interactions when there are none.
+3. NEVER USE DATABASE OR SYSTEM JARGON: Never mention 'unmet_count', 'match_count', 'SKU', 'SQL', or database columns. Speak like a real human shop assistant.
+4. STRICT CATEGORY ISOLATION: The merchant sells ONLY {', '.join(seller_cats)}. Never recommend products outside these categories.
 
-CRITICAL REQUIREMENT:
-The merchant specializes strictly in {', '.join(seller_cats)}. You must NEVER recommend products outside these categories (for example, never recommend footwear or shoes to an accessories/jewelry vendor, and never recommend clothing to an electronics vendor). Every recommendation must be strictly relevant to {', '.join(seller_cats)}.
+MERCHANT'S REAL INVENTORY & LIVE INTERACTIONS:
+{json.dumps([{
+    'title': p['title'],
+    'category': p['category'],
+    'price': f"${p['price']:.2f}",
+    'stock': p['stock'],
+    'views': p['views_count'],
+    'added_to_bag': p['cart_adds_count'],
+    'orders': p['orders_count']
+} for p in seller_prods], indent=2)}
 
-CURRENT MERCHANT INVENTORY:
-{json.dumps(seller_prods, indent=2)}
-
-LIVE BUYER SEARCH DATA & UNMET DEMAND SIGNALS IN THEIR CATEGORIES ({', '.join(seller_cats)}):
-{json.dumps(demand_rows, indent=2)}
-
-YOUR ROLE:
-1. Explain what items shoppers are actively searching for in {', '.join(seller_cats)} that are missing or low competition on Mercado.
-2. Recommend specific products to source and list to capture buyer demand in their category with zero competition.
-3. Suggest optimal pricing and in-demand size/color variations for {', '.join(seller_cats)}.
-4. Keep advice crisp, professional, data-backed, and formatted with concise bullet points.
+RECENT BUYER SEARCHES IN THEIR CATEGORIES ({', '.join(seller_cats)}):
+{', '.join(clean_demands) if clean_demands else 'No high-volume unmet searches in this category right now.'}
 """
 
     messages = [{"role": "system", "content": advisor_prompt}]
