@@ -216,7 +216,7 @@ TOOLS_SCHEMA = [
                 "properties": {
                     "query": { "type": "string", "description": "Search terms (e.g. sneakers, running, boots, black, Air Force)" },
                     "category": { "type": "string", "enum": ["Footwear", "Apparel", "Electronics", "Accessories"], "description": "Category filter" },
-                    "max_price": { "type": "number", "description": "Maximum price in USD if customer mentioned a budget" },
+                    "max_price": { "type": "number", "description": "Maximum price in ZAR (South African Rands) if customer mentioned a budget" },
                     "color": { "type": "string", "description": "Color name in English (e.g. Black, White, Red, Blue, Brown, Yellow)" }
                 }
             }
@@ -466,7 +466,7 @@ MERCHANT'S REAL INVENTORY & LIVE INTERACTIONS:
 {json.dumps([{
     'title': p['title'],
     'category': p['category'],
-    'price': f"${p['price']:.2f}",
+    'price': f"R{p['price']:.2f}",
     'stock': p['stock'],
     'views': p['views_count'],
     'added_to_bag': p['cart_adds_count'],

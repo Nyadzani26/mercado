@@ -211,7 +211,7 @@
       </div>
       <div class="bg-white p-4 rounded-xl border border-neutral-200 col-span-2 sm:col-span-1 shadow-2xs">
         <span class="text-[11px] font-medium text-neutral-500">Confirmed Sales</span>
-        <h3 id="statRevenue" class="text-xl font-black text-emerald-700 mt-1">$0.00</h3>
+        <h3 id="statRevenue" class="text-xl font-black text-emerald-700 mt-1">R0.00</h3>
       </div>
     </div>
 
@@ -315,8 +315,8 @@
 
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label class="block font-semibold text-neutral-800 mb-1">Price ($ USD)</label>
-              <input type="number" step="0.5" id="pPrice" required placeholder="65.00" class="w-full p-2.5 bg-neutral-50 border border-neutral-200 rounded-xl focus:bg-white text-xs" />
+              <label class="block font-semibold text-neutral-800 mb-1">Price (ZAR / Rands)</label>
+              <input type="number" step="1" id="pPrice" required placeholder="850.00" class="w-full p-2.5 bg-neutral-50 border border-neutral-200 rounded-xl focus:bg-white text-xs" />
             </div>
             <div>
               <label class="block font-semibold text-neutral-800 mb-1">Stock Units</label>
@@ -801,7 +801,7 @@
           document.getElementById('statStockCount').textContent = stats.total_stock ?? 0;
         }
         if (document.getElementById('statRevenue')) {
-          document.getElementById('statRevenue').textContent = `$${(stats.total_revenue || 0).toFixed(2)}`;
+          document.getElementById('statRevenue').textContent = `R${(stats.total_revenue || 0).toFixed(2)}`;
         }
         if (document.getElementById('statViewsCount')) {
           document.getElementById('statViewsCount').textContent = stats.total_views || 0;
@@ -843,7 +843,7 @@
                       Sizes: ${escapeHtml((p.sizes || []).join(', ') || 'Standard')} • Colors: ${escapeHtml((p.colors || []).join(', ') || 'Standard')}
                     </div>
                     <div class="font-bold text-neutral-900 mt-0.5 text-xs">
-                      $${p.price.toFixed(2)} USD • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span>
+                      R${p.price.toFixed(2)} • <span class="${p.stock > 0 ? 'text-emerald-700 font-semibold' : 'text-red-600'}">${p.stock} in stock</span>
                     </div>
                     <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                       <span class="inline-flex items-center gap-1 text-[10px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md" title="Live shopper views from marketplace">
@@ -882,7 +882,7 @@
               <div class="p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs space-y-1">
                 <div class="flex justify-between items-center">
                   <span class="font-bold text-neutral-900 font-mono">${o.order_id}</span>
-                  <span class="font-bold text-emerald-800">$${(o.price * o.qty).toFixed(2)}</span>
+                  <span class="font-bold text-emerald-800">R${(o.price * o.qty).toFixed(2)}</span>
                 </div>
                 <div>
                   <strong>Item:</strong> ${o.title} (Size: ${o.size || 'N/A'}, Color: ${o.color || 'N/A'}) x${o.qty}
@@ -1120,7 +1120,7 @@
             </div>
 
             <div class="pt-2 border-t border-neutral-200/60 flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-neutral-900">Est. ~$${(o.suggested_price || 50).toFixed(2)}</span>
+              <span class="text-[11px] font-bold text-neutral-900">Est. ~R${(o.suggested_price || 850).toFixed(2)}</span>
               <button 
                 type="button"
                 onclick="quickStockItem(${idx})"
@@ -1148,7 +1148,7 @@
 
       if (titleInput) titleInput.value = o.suggested_title || o.query || '';
       if (catInput) catInput.value = o.suggested_category || o.category || 'Footwear';
-      if (priceInput) priceInput.value = o.suggested_price || 50;
+      if (priceInput) priceInput.value = o.suggested_price || 850;
       if (descInput) descInput.value = o.suggested_description || o.recommendation || '';
 
       const form = document.getElementById('addProductForm');

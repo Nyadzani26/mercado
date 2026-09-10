@@ -191,7 +191,7 @@ function renderProductGrid() {
           </div>
 
           <div class="flex items-center justify-between pt-2 border-t border-neutral-100">
-            <span class="text-base font-extrabold text-neutral-950">$${p.price.toFixed(2)} <span class="text-[10px] font-semibold text-neutral-400">USD</span></span>
+            <span class="text-base font-extrabold text-neutral-950">R${p.price.toFixed(2)}</span>
             <span class="text-xs font-semibold text-neutral-900 group-hover:translate-x-0.5 transition-transform">Customize →</span>
           </div>
         </div>
@@ -218,7 +218,7 @@ async function openProductModal(productId) {
     modalTitle.textContent = p.title;
     modalSellerBadge.innerHTML = `Sold by <a href="/store/${p.seller_id}" target="_blank" class="underline font-semibold hover:text-neutral-900">${p.store_name}</a> <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full ml-1">✓ Verified Merchant</span> (${p.store_location || 'Pan-African Merchant'})`;
     modalImage.src = p.image_url || 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80';
-    modalPrice.textContent = `$${p.price.toFixed(2)} USD`;
+    modalPrice.textContent = `R${p.price.toFixed(2)}`;
     modalDescription.textContent = p.description || 'No additional specifications provided.';
     modalStockStatus.textContent = p.stock > 0 ? `${p.stock} units available` : 'Out of stock';
 
@@ -381,7 +381,7 @@ function updateCartUI() {
 
   if (cart.length === 0) {
     cartItemsList.innerHTML = '<p class="text-center py-12 text-neutral-400 text-xs">Your shopping bag is empty.</p>';
-    cartTotalDisplay.textContent = '$0.00';
+    cartTotalDisplay.textContent = 'R0.00';
     return;
   }
 
@@ -399,7 +399,7 @@ function updateCartUI() {
             <span>Size: <strong>${item.size}</strong></span> • 
             <span class="flex items-center gap-1">Color: <span class="w-2.5 h-2.5 rounded-full border border-neutral-300 inline-block" style="background-color: ${getColorHex(item.color)};"></span> <strong>${item.color}</strong></span>
           </div>
-          <div class="font-bold text-neutral-950 mt-1">$${item.price.toFixed(2)}</div>
+          <div class="font-bold text-neutral-950 mt-1">R${item.price.toFixed(2)}</div>
           
           <div class="flex items-center gap-2 mt-1.5">
             <button onclick="updateCartQuantity('${item.itemKey}', -1)" class="w-4 h-4 bg-white border border-neutral-300 rounded font-bold hover:bg-neutral-100">-</button>
@@ -412,7 +412,7 @@ function updateCartUI() {
     `;
   }).join('');
 
-  cartTotalDisplay.textContent = `$${total.toFixed(2)}`;
+  cartTotalDisplay.textContent = `R${total.toFixed(2)}`;
 }
 
 function openCartDrawer() {
@@ -556,7 +556,7 @@ function setupEvents() {
         closeCartDrawer();
         confirmedOrderId.textContent = data.order_id;
         confirmedCustomerName.textContent = data.customer_name;
-        confirmedTotal.textContent = `$${data.total_amount.toFixed(2)}`;
+        confirmedTotal.textContent = `R${data.total_amount.toFixed(2)}`;
 
         orderSuccessModal.classList.remove('hidden');
         cart = [];
@@ -716,7 +716,7 @@ function appendAssistantMessage(data) {
                   </span>
                 </div>
                 <h5 class="font-black text-neutral-950 text-xs truncate mt-0.5">${escapeHtml(p.title)}</h5>
-                <div class="text-[11px] font-extrabold text-neutral-900 mt-0.5">$${p.price.toFixed(2)} USD</div>
+                <div class="text-[11px] font-extrabold text-neutral-900 mt-0.5">R${p.price.toFixed(2)}</div>
               </div>
             </div>
             

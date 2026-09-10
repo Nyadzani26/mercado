@@ -32,9 +32,9 @@ MARKETPLACE_POLICIES = {
     },
     "shipping_and_delivery": {
         "title": "Shipping & Delivery Timelines",
-        "free_shipping_threshold": 50.00,
-        "standard_fee": 5.00,
-        "currency": "USD",
+        "free_shipping_threshold": 650.00,
+        "standard_fee": 60.00,
+        "currency": "ZAR",
         "timelines": {
             "metro_local": "1 to 3 business days",
             "regional_cross_border": "3 to 6 business days"
@@ -676,29 +676,29 @@ def seller_demand_opportunities():
             cat = s["category"]
             q_clean = s["query"].title()
 
-            price_hint = 45.0
+            price_hint = 450.0
             ql = q_clean.lower()
             if cat == "Footwear":
-                if "boot" in ql: price_hint = 89.0
-                elif "suede" in ql: price_hint = 75.0
-                else: price_hint = 65.0
+                if "boot" in ql: price_hint = 1299.0
+                elif "suede" in ql: price_hint = 999.0
+                else: price_hint = 850.0
             elif cat == "Accessories":
-                if "earring" in ql or "ring" in ql: price_hint = 18.0
-                elif "bag" in ql or "backpack" in ql or "tote" in ql: price_hint = 42.0
-                elif "watch" in ql: price_hint = 55.0
-                elif "sunglasses" in ql: price_hint = 25.0
-                else: price_hint = 28.0
+                if "earring" in ql or "ring" in ql: price_hint = 180.0
+                elif "bag" in ql or "backpack" in ql or "tote" in ql: price_hint = 550.0
+                elif "watch" in ql: price_hint = 799.0
+                elif "sunglasses" in ql: price_hint = 350.0
+                else: price_hint = 299.0
             elif cat == "Apparel":
-                if "hoodie" in ql or "jacket" in ql: price_hint = 48.0
-                elif "tracksuit" in ql: price_hint = 65.0
-                elif "pant" in ql or "jean" in ql: price_hint = 40.0
-                else: price_hint = 29.0
+                if "hoodie" in ql or "jacket" in ql: price_hint = 650.0
+                elif "tracksuit" in ql: price_hint = 899.0
+                elif "pant" in ql or "jean" in ql: price_hint = 550.0
+                else: price_hint = 350.0
             elif cat == "Electronics":
-                if "headphone" in ql: price_hint = 59.0
-                elif "watch" in ql: price_hint = 65.0
-                elif "speaker" in ql: price_hint = 45.0
-                elif "earbud" in ql: price_hint = 35.0
-                else: price_hint = 39.0
+                if "headphone" in ql: price_hint = 499.0
+                elif "watch" in ql: price_hint = 899.0
+                elif "speaker" in ql: price_hint = 599.0
+                elif "earbud" in ql: price_hint = 399.0
+                else: price_hint = 450.0
 
             opportunities.append({
                 "query": q_clean,
